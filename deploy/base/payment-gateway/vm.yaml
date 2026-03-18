@@ -1,0 +1,42 @@
+apiVersion: kubevirt.io/v1
+kind: VirtualMachine
+metadata:
+  name: payment-gateway
+  labels:
+    app: payment-gateway
+spec:
+  running: true
+  template:
+    metadata:
+      labels:
+        app: payment-gateway
+        kubevirt.io/domain: payment-gateway
+    spec:
+      domain:
+        cpu:
+          cores: 1
+        devices:
+          disks:
+          - disk:
+              bus: virtio
+            name: containerdisk
+          - disk:
+              bus: virtio
+            name: cloudinitdisk
+          interfaces:
+          - masquerade: {}
+            name: default
+        resources:
+          requests:
+            memory: 1Gi
+      networks:
+      - name: default
+        pod: {}
+      volumes:
+      - containerDisk:
+          image: quay.io/containerdisks/fedora:39
+        name: containerdisk
+      - cloudInitNoCloud:
+          secretRef:
+            name: payment-gateway-cloudinit
+        name: cloudinitdisk

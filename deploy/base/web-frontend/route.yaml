@@ -1,0 +1,22 @@
+apiVersion: route.openshift.io/v1
+kind: Route
+metadata:
+  name: shopscale
+  labels:
+    app: web-frontend
+  annotations:
+    haproxy.router.openshift.io/disable_cookies: "true"
+spec:
+  to:
+    kind: Service
+    name: web-frontend-v1
+    weight: 80
+  alternateBackends:
+  - kind: Service
+    name: web-frontend-v2
+    weight: 20
+  port:
+    targetPort: http
+  tls:
+    termination: edge
+    insecureEdgeTerminationPolicy: Redirect

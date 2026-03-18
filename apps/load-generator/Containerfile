@@ -1,0 +1,6 @@
+FROM registry.access.redhat.com/ubi9/python-311:latest
+COPY requirements.txt .
+RUN pip install --no-cache-dir -r requirements.txt
+COPY . .
+EXPOSE 8089
+CMD ["locust", "--headless", "--host", "http://web-frontend:8080", "-u", "10", "-r", "2"]

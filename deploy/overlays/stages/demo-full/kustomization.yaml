@@ -1,0 +1,15 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+- ../../../base
+patches:
+- path: patches/cart-service-rightsized.yaml
+- path: patches/vpa-auto.yaml
+- path: patches/load-generator-on.yaml
+configMapGenerator:
+- name: loadgen-config
+  behavior: replace
+  envs:
+  - config/loadgen.env
+generatorOptions:
+  disableNameSuffixHash: true

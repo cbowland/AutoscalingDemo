@@ -1,0 +1,32 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: shopscale
+resources:
+- namespace.yaml
+- web-frontend/
+- product-catalog/
+- cart-service/
+- order-service/
+- payment-gateway/
+- load-generator/
+- observability/
+configMapGenerator:
+- name: shopscale-config
+  envs:
+  - config/shared.env
+- name: loadgen-config
+  envs:
+  - config/loadgen.env
+generatorOptions:
+  disableNameSuffixHash: true
+images:
+- name: shopscale/web-frontend
+  newName: image-registry.openshift-image-registry.svc:5000/shopscale/web-frontend
+- name: shopscale/order-service
+  newName: image-registry.openshift-image-registry.svc:5000/shopscale/order-service
+- name: shopscale/cart-service
+  newName: image-registry.openshift-image-registry.svc:5000/shopscale/cart-service
+- name: shopscale/product-catalog
+  newName: image-registry.openshift-image-registry.svc:5000/shopscale/product-catalog
+- name: shopscale/load-generator
+  newName: image-registry.openshift-image-registry.svc:5000/shopscale/load-generator

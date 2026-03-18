@@ -1,0 +1,39 @@
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: shopscale-alerts
+  namespace: shopscale
+  labels:
+    app: shopscale
+spec:
+  groups:
+  - name: shopscale.autoscaling
+    rules:
+    - alert: HPAMaxReplicasReached
+      expr: |
+        kube_horizontalpodautoscaler_status_current_replicas{namespace="shopscale"}
+        == kube_horizontalpodautoscaler_spec_max_replicas{namespace="shopscale"}
+      for: 2m
+      labels:
+        severity: warning
+      annotations:
+        summary: "HPA {{ $labels.horizontalpodautoscaler }} has reached max replicas"
+        description: "HPA {{ $labels.horizontalpodautoscaler }} in namespace {{ $labels.namespace }} has been at max replicas for 2 minutes."
+    - alert: HighErrorRate
+      expr: |
+        rate(web_frontend_requests_total{namespace="shopscale", status=~"5.."}[5m])
+        / rate(web_frontend_requests_total{namespace="shopscale"}[5m]) > 0.05
+      for: 2m
+      labels:
+        severity: critical
+      annotations:
+        summary: "High error rate in web-frontend"
+        description: "Web frontend has >5% error rate."
+    - alert: PaymentGatewayDown
+      expr: up{job="payment-gateway", namespace="shopscale"} == 0
+      for: 1m
+      labels:
+        severity: critical
+      annotations:
+        summary: "Payment Gateway VM is down"
+        description: "The legacy payment gateway VM is not responding."

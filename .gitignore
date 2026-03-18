@@ -1,0 +1,15 @@
+# Environment files (app-level .env for local dev)
+apps/**/.env
+!apps/**/.env.example
+
+# Allow deploy config .env files (these are checked in)
+!deploy/**/*.env
+
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+dist/
+build/
+.venv/
+venv/

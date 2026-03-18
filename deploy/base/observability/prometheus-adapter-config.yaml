@@ -1,0 +1,18 @@
+# NOTE: The seriesQuery below contains a hardcoded namespace="shopscale" in its
+# PromQL expression. If the target namespace changes, update that reference.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: prometheus-adapter-config
+data:
+  config.yaml: |
+    rules:
+    - seriesQuery: 'product_catalog_requests_total{namespace="shopscale"}'
+      resources:
+        overrides:
+          namespace: {resource: "namespace"}
+          pod: {resource: "pod"}
+      name:
+        matches: "^(.*)_total$"
+        as: "http_requests_per_second"
+      metricsQuery: 'rate(<<.Series>>{<<.LabelMatchers>>}[2m])'

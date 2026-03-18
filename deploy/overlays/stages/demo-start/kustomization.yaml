@@ -1,0 +1,13 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+- ../../../base
+patches:
+- path: patches/web-frontend-v1-replicas.yaml
+- path: patches/web-frontend-v2-replicas.yaml
+- path: patches/product-catalog-replicas.yaml
+- path: patches/cart-service-undersized.yaml
+- path: patches/order-service-replicas.yaml
+- path: patches/vpa-off.yaml
+- path: patches/hpa-disabled.yaml
+- path: patches/load-generator-off.yaml

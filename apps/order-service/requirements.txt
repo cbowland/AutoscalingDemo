@@ -1,0 +1,11 @@
+flask
+gunicorn
+prometheus_client
+requests
+opentelemetry-api
+opentelemetry-sdk
+opentelemetry-instrumentation-flask
+opentelemetry-instrumentation-requests
+opentelemetry-exporter-otlp-proto-grpc
+python-json-logger
+python-dotenv

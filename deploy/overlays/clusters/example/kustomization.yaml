@@ -1,0 +1,23 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+# Choose your demo stage: demo-start (undersized, no scaling) or demo-full (scaled up)
+resources:
+- ../../stages/demo-start
+
+# Override namespace for your cluster (must also match NAMESPACE in cluster.env)
+# namespace: my-namespace
+
+# Override image registry for your cluster
+# Uncomment and modify to use a different registry:
+# images:
+# - name: shopscale/web-frontend
+#   newName: quay.io/myorg/web-frontend
+# - name: shopscale/order-service
+#   newName: quay.io/myorg/order-service
+# - name: shopscale/cart-service
+#   newName: quay.io/myorg/cart-service
+# - name: shopscale/product-catalog
+#   newName: quay.io/myorg/product-catalog
+# - name: shopscale/load-generator
+#   newName: quay.io/myorg/load-generator

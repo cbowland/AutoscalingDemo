@@ -1,0 +1,913 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Intelligent Autoscaling on Red Hat OpenShift</title>
+  <link href="https://cdn.jsdelivr.net/npm/@rhds/tokens@3.0.2/css/global.min.css" rel="stylesheet">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Red+Hat+Display:wght@400;500;700;900&family=Red+Hat+Text:wght@400;500;700&family=Red+Hat+Mono:wght@400;700&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg-primary: #000000;
+      --bg-secondary: #1f1f1f;
+      --bg-surface: #292929;
+      --text-primary: #ffffff;
+      --text-secondary: #c7c7c7;
+      --text-muted: #a3a3a3;
+      --accent: #ee0000;
+      --accent-dark: #a60000;
+      --accent-light: #f56e6e;
+      --tag-border: #383838;
+      --icon-filter: brightness(0) invert(1);
+      --icon-filter-accent: invert(12%) sepia(100%) saturate(10000%) hue-rotate(0deg) brightness(95%);
+      --font-display: var(--rh-font-family-heading, 'Red Hat Display', sans-serif);
+      --font-body: var(--rh-font-family-body-text, 'Red Hat Text', sans-serif);
+      --font-mono: var(--rh-font-family-code, 'Red Hat Mono', monospace);
+    }
+
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      background: var(--bg-primary);
+      color: var(--text-primary);
+      font-family: var(--font-body);
+      overflow: hidden;
+      height: 100vh;
+      width: 100vw;
+    }
+
+    .deck { width: 100%; height: 100%; position: relative; }
+
+    .slide {
+      display: none;
+      flex-direction: column;
+      justify-content: center;
+      width: 100%;
+      height: 100vh;
+      padding: var(--rh-space-4xl, 80px) var(--rh-space-3xl, 64px);
+      position: relative;
+      overflow: hidden;
+    }
+    .slide.active { display: flex; }
+
+    .slide::before {
+      content: '';
+      position: absolute;
+      top: -20%;
+      right: -10%;
+      width: 60%;
+      height: 60%;
+      background: radial-gradient(ellipse, rgba(238,0,0,0.08) 0%, transparent 70%);
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    .slide > * { position: relative; z-index: 1; }
+
+    .slide.glow-left::before { right: auto; left: -10%; }
+    .slide.glow-center::before { right: auto; left: 30%; top: -30%; }
+    .slide.glow-strong::before { background: radial-gradient(ellipse, rgba(238,0,0,0.12) 0%, transparent 70%); }
+
+    .rh-logo { height: 28px; width: auto; }
+    .rh-logo.small { height: 20px; }
+    .rh-logo.large { height: 40px; }
+
+    .rh-icon { height: 48px; width: 48px; filter: var(--icon-filter); vertical-align: middle; }
+    .rh-icon.small { height: 24px; width: 24px; }
+    .rh-icon.medium { height: 48px; width: 48px; }
+    .rh-icon.large { height: 64px; width: 64px; }
+    .rh-icon.xl { height: 96px; width: 96px; }
+    .rh-icon.accent { filter: var(--icon-filter-accent); }
+
+    h1 {
+      font-family: var(--font-display);
+      font-weight: 900;
+      font-size: var(--rh-font-size-heading-2xl, 3rem);
+      line-height: 1.1;
+      letter-spacing: -0.02em;
+      margin-bottom: var(--rh-space-lg, 24px);
+    }
+    h2 {
+      font-family: var(--font-display);
+      font-weight: 700;
+      font-size: var(--rh-font-size-heading-lg, 2rem);
+      line-height: 1.2;
+      margin-bottom: var(--rh-space-lg, 24px);
+    }
+    h3 {
+      font-family: var(--font-display);
+      font-weight: 700;
+      font-size: var(--rh-font-size-heading-md, 1.5rem);
+      line-height: 1.3;
+      margin-bottom: var(--rh-space-md, 16px);
+    }
+    p, li {
+      font-family: var(--font-body);
+      font-size: var(--rh-font-size-body-text-lg, 1.125rem);
+      line-height: 1.6;
+      color: var(--text-secondary);
+    }
+    .accent { color: var(--accent); }
+    .accent-light { color: var(--accent-light); }
+    .muted { color: var(--text-muted); }
+
+    .breadcrumb {
+      display: flex;
+      align-items: center;
+      margin-bottom: var(--rh-space-2xl, 48px);
+      font-family: var(--font-mono);
+      font-size: var(--rh-font-size-body-text-xs, 0.75rem);
+      color: var(--text-muted);
+      letter-spacing: 0.05em;
+      text-transform: uppercase;
+    }
+    .breadcrumb svg + span { margin-left: var(--rh-space-sm, 8px); }
+
+    .slide-label {
+      font-family: var(--font-mono);
+      font-size: var(--rh-font-size-body-text-xs, 0.75rem);
+      color: var(--accent);
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      margin-bottom: var(--rh-space-md, 16px);
+    }
+
+    .subtitle {
+      font-family: var(--font-body);
+      font-size: var(--rh-font-size-body-text-xl, 1.25rem);
+      color: var(--text-muted);
+      max-width: 680px;
+      line-height: 1.5;
+      margin-bottom: var(--rh-space-xl, 32px);
+    }
+
+    .tags { display: flex; flex-wrap: wrap; gap: var(--rh-space-sm, 8px); margin-bottom: var(--rh-space-xl, 32px); }
+    .tag {
+      display: inline-block;
+      padding: var(--rh-space-xs, 4px) var(--rh-space-md, 16px);
+      border: var(--rh-border-width-sm, 1px) solid var(--tag-border);
+      border-radius: var(--rh-border-radius-pill, 64px);
+      font-family: var(--font-mono);
+      font-size: var(--rh-font-size-body-text-xs, 0.75rem);
+      letter-spacing: 0.05em;
+      text-transform: uppercase;
+      color: var(--text-secondary);
+    }
+    .tag.accent { border-color: var(--accent); color: var(--accent); }
+
+    .attribution {
+      font-family: var(--font-body);
+      font-size: var(--rh-font-size-body-text-sm, 0.875rem);
+      color: var(--text-muted);
+      margin-top: auto;
+      padding-top: var(--rh-space-xl, 32px);
+    }
+
+    .source {
+      font-family: var(--font-mono);
+      font-size: var(--rh-font-size-body-text-xs, 0.75rem);
+      color: var(--text-muted);
+      margin-top: auto;
+      padding-top: var(--rh-space-lg, 24px);
+    }
+
+    .content-body {
+      display: flex;
+      flex-direction: column;
+      gap: var(--rh-space-lg, 24px);
+      max-width: 900px;
+    }
+    .content-body ul { list-style: none; padding: 0; }
+    .content-body ul li {
+      padding-left: var(--rh-space-lg, 24px);
+      position: relative;
+      margin-bottom: var(--rh-space-sm, 8px);
+    }
+    .content-body ul li::before {
+      content: '';
+      position: absolute;
+      left: 0;
+      top: 10px;
+      width: 8px;
+      height: 2px;
+      background: var(--accent);
+    }
+
+    .two-col {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: var(--rh-space-2xl, 48px);
+      max-width: 1100px;
+    }
+    .col { display: flex; flex-direction: column; gap: var(--rh-space-md, 16px); }
+
+    .arch-box {
+      background: rgba(41, 41, 41, 0.8);
+      border: var(--rh-border-width-sm, 1px) solid var(--tag-border);
+      border-radius: var(--rh-border-radius-default, 3px);
+      padding: var(--rh-space-sm, 8px) var(--rh-space-md, 16px);
+      font-family: var(--font-mono);
+      font-size: var(--rh-font-size-body-text-sm, 0.875rem);
+      color: var(--text-secondary);
+      text-align: center;
+      display: flex;
+      align-items: center;
+      gap: var(--rh-space-xs, 4px);
+      box-shadow: var(--rh-box-shadow-sm, 0 2px 4px 0 rgba(21,21,21,0.2));
+    }
+    .arch-box.highlight {
+      border-color: var(--accent);
+      color: var(--text-primary);
+      box-shadow: 0 0 20px rgba(238,0,0,0.15);
+    }
+    .arch-box.teal { border-color: #37a3a3; color: #37a3a3; }
+    .arch-arrow { font-size: 1.5rem; color: var(--text-muted); line-height: 1; }
+    .arch-arrow-down { font-size: 1.5rem; color: var(--text-muted); text-align: center; }
+    .arch-label {
+      font-family: var(--font-mono);
+      font-size: var(--rh-font-size-body-text-xs, 0.75rem);
+      color: var(--text-muted);
+      letter-spacing: 0.05em;
+    }
+
+    .big-number {
+      font-family: var(--font-display);
+      font-weight: 900;
+      font-size: 5rem;
+      color: var(--accent);
+      line-height: 1;
+      margin-bottom: var(--rh-space-md, 16px);
+    }
+    .big-number-context {
+      font-family: var(--font-body);
+      font-size: var(--rh-font-size-body-text-lg, 1.125rem);
+      color: var(--text-muted);
+      max-width: 500px;
+    }
+
+    .spec-grid {
+      display: grid;
+      grid-template-columns: auto 1fr;
+      gap: var(--rh-space-xs, 4px) var(--rh-space-lg, 24px);
+      font-family: var(--font-mono);
+      font-size: var(--rh-font-size-body-text-sm, 0.875rem);
+    }
+    .spec-key { color: var(--text-muted); }
+    .spec-val { color: var(--text-primary); }
+    .spec-val.accent { color: var(--accent); }
+
+    .code-block {
+      background: var(--bg-secondary);
+      border: var(--rh-border-width-sm, 1px) solid var(--tag-border);
+      border-radius: var(--rh-border-radius-default, 3px);
+      padding: var(--rh-space-md, 16px) var(--rh-space-lg, 24px);
+      font-family: var(--font-mono);
+      font-size: var(--rh-font-size-body-text-sm, 0.875rem);
+      color: var(--text-secondary);
+      overflow-x: auto;
+      line-height: 1.6;
+      max-width: 700px;
+    }
+    .code-block .kw { color: var(--accent-light); }
+    .code-block .val { color: #37a3a3; }
+    .code-block .cmt { color: var(--text-muted); }
+
+    .three-col {
+      display: grid;
+      grid-template-columns: 1fr 1fr 1fr;
+      gap: var(--rh-space-xl, 32px);
+      max-width: 1100px;
+    }
+    .pillar {
+      display: flex;
+      flex-direction: column;
+      gap: var(--rh-space-sm, 8px);
+      padding: var(--rh-space-lg, 24px);
+      background: rgba(41, 41, 41, 0.5);
+      border: var(--rh-border-width-sm, 1px) solid var(--tag-border);
+      border-radius: var(--rh-border-radius-default, 3px);
+    }
+    .pillar h3 {
+      font-size: var(--rh-font-size-heading-sm, 1.25rem);
+      margin-bottom: var(--rh-space-xs, 4px);
+    }
+    .pillar p {
+      font-size: var(--rh-font-size-body-text-md, 1rem);
+      color: var(--text-muted);
+    }
+
+    .four-stats {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: var(--rh-space-xl, 32px);
+      max-width: 900px;
+    }
+    .stat-card {
+      display: flex;
+      flex-direction: column;
+      gap: var(--rh-space-xs, 4px);
+      padding: var(--rh-space-lg, 24px);
+      background: rgba(41, 41, 41, 0.5);
+      border: var(--rh-border-width-sm, 1px) solid var(--tag-border);
+      border-radius: var(--rh-border-radius-default, 3px);
+    }
+    .stat-card .stat-number {
+      font-family: var(--font-display);
+      font-weight: 900;
+      font-size: 2.5rem;
+      color: var(--accent);
+      line-height: 1;
+    }
+    .stat-card .stat-label {
+      font-family: var(--font-body);
+      font-size: var(--rh-font-size-body-text-md, 1rem);
+      color: var(--text-muted);
+    }
+
+    .logo-footer {
+      margin-top: auto;
+      padding-top: var(--rh-space-2xl, 48px);
+      display: flex;
+      justify-content: center;
+    }
+
+    .thank-you-slide {
+      align-items: center;
+      text-align: center;
+    }
+    .thank-you-slide h1 {
+      font-size: 4.5rem;
+      margin-bottom: var(--rh-space-lg, 24px);
+    }
+
+    .controls {
+      position: fixed;
+      bottom: var(--rh-space-lg, 24px);
+      right: var(--rh-space-xl, 32px);
+      display: flex;
+      align-items: center;
+      gap: var(--rh-space-lg, 24px);
+      z-index: 100;
+    }
+    .nav-hint {
+      font-family: var(--font-mono);
+      font-size: var(--rh-font-size-body-text-xs, 0.75rem);
+      color: var(--text-muted);
+      opacity: 0.5;
+    }
+    .progress {
+      font-family: var(--font-mono);
+      font-size: var(--rh-font-size-body-text-sm, 0.875rem);
+      color: var(--text-muted);
+    }
+    .progress .current { color: var(--accent); font-weight: 700; }
+
+    .notes-panel {
+      position: fixed;
+      bottom: 0;
+      left: 0;
+      right: 0;
+      background: var(--bg-secondary);
+      border-top: var(--rh-border-width-md, 2px) solid var(--accent);
+      padding: var(--rh-space-lg, 24px) var(--rh-space-3xl, 64px);
+      font-family: var(--font-body);
+      font-size: var(--rh-font-size-body-text-sm, 0.875rem);
+      color: var(--text-secondary);
+      line-height: 1.6;
+      max-height: 30vh;
+      overflow-y: auto;
+      transform: translateY(100%);
+      transition: transform 0.3s ease;
+      z-index: 200;
+    }
+    .notes-panel.visible { transform: translateY(0); }
+
+    .slide.active .animate-in {
+      animation: fadeSlideUp 0.6s ease-out forwards;
+      opacity: 0;
+    }
+    .slide.active .animate-in:nth-child(1) { animation-delay: 0s; }
+    .slide.active .animate-in:nth-child(2) { animation-delay: 0.1s; }
+    .slide.active .animate-in:nth-child(3) { animation-delay: 0.15s; }
+    .slide.active .animate-in:nth-child(4) { animation-delay: 0.2s; }
+    .slide.active .animate-in:nth-child(5) { animation-delay: 0.25s; }
+    .slide.active .animate-in:nth-child(6) { animation-delay: 0.3s; }
+    .slide.active .animate-in:nth-child(7) { animation-delay: 0.35s; }
+    .slide.active .animate-in:nth-child(8) { animation-delay: 0.4s; }
+
+    @keyframes fadeSlideUp {
+      from { opacity: 0; transform: translateY(20px); }
+      to   { opacity: 1; transform: translateY(0); }
+    }
+
+    @media (max-width: 768px) {
+      .slide { padding: var(--rh-space-xl, 32px) var(--rh-space-lg, 24px); }
+      h1 { font-size: 2rem; }
+      h2 { font-size: 1.5rem; }
+      .two-col, .three-col, .four-stats { grid-template-columns: 1fr; }
+      .big-number { font-size: 3.5rem; }
+    }
+  </style>
+</head>
+<body>
+  <div class="deck">
+
+    <!-- SLIDE 1: TITLE -->
+    <div class="slide glow-strong" data-notes="<strong>Navigation:</strong> Arrow keys or click to navigate. Press 'N' to toggle these contextual notes. Works in any modern browser — share the HTML file directly. For best results, use fullscreen (F11).<br><br>This presentation covers OpenShift's built-in autoscaling capabilities: Horizontal Pod Autoscaler (HPA), Vertical Pod Autoscaler (VPA), custom metrics scaling, and how OpenShift Virtualization brings VMs into the same managed ecosystem.">
+      <div class="breadcrumb animate-in">
+        <svg class="rh-logo small" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 613 145" role="img" aria-label="Red Hat"><title>Red Hat</title><path d="M127.47,83.49c12.51,0,30.61-2.58,30.61-17.46a14,14,0,0,0-.31-3.42l-7.45-32.36c-1.72-7.12-3.23-10.35-15.73-16.6C124.89,8.69,103.76.5,97.51.5,91.69.5,90,8,83.06,8c-6.68,0-11.64-5.6-17.89-5.6-6,0-9.91,4.09-12.93,12.5,0,0-8.41,23.72-9.49,27.16A6.43,6.43,0,0,0,42.53,44c0,9.22,36.3,39.45,84.94,39.45M160,72.07c1.73,8.19,1.73,9.05,1.73,10.13,0,14-15.74,21.77-36.43,21.77C78.54,104,37.58,76.6,37.58,58.49a18.45,18.45,0,0,1,1.51-7.33C22.27,52,.5,55,.5,74.22c0,31.48,74.59,70.28,133.65,70.28,45.28,0,56.7-20.48,56.7-36.65,0-12.72-11-27.16-30.83-35.78" fill="#e00"/><path d="M160,72.07c1.73,8.19,1.73,9.05,1.73,10.13,0,14-15.74,21.77-36.43,21.77C78.54,104,37.58,76.6,37.58,58.49a18.45,18.45,0,0,1,1.51-7.33l3.66-9.06A6.43,6.43,0,0,0,42.53,44c0,9.22,36.3,39.45,84.94,39.45,12.51,0,30.61-2.58,30.61-17.46a14,14,0,0,0-.31-3.42Z"/><path d="M579.74,92.8c0,11.89,7.15,17.67,20.19,17.67a52.11,52.11,0,0,0,11.89-1.68V95a24.84,24.84,0,0,1-7.68,1.16c-5.37,0-7.36-1.68-7.36-6.73V68.3h15.56V54.1H596.78v-18l-17,3.68V54.1H568.49V68.3h11.25Zm-53,.32c0-3.68,3.69-5.47,9.26-5.47a43.12,43.12,0,0,1,10.1,1.26v7.15a21.51,21.51,0,0,1-10.63,2.63c-5.46,0-8.73-2.1-8.73-5.57m5.2,17.56c6,0,10.84-1.26,15.36-4.31v3.37h16.82V74.08c0-13.56-9.14-21-24.39-21-8.52,0-16.94,2-26,6.1l6.1,12.52c6.52-2.74,12-4.42,16.83-4.42,7,0,10.62,2.73,10.62,8.31v2.73a49.53,49.53,0,0,0-12.62-1.58c-14.31,0-22.93,6-22.93,16.73,0,9.78,7.78,17.24,20.19,17.24m-92.44-.94h18.09V80.92h30.29v28.82H506V36.12H487.93V64.41H457.64V36.12H439.55ZM370.62,81.87c0-8,6.31-14.1,14.62-14.1A17.22,17.22,0,0,1,397,72.09V91.54A16.36,16.36,0,0,1,385.24,96c-8.2,0-14.62-6.1-14.62-14.09m26.61,27.87h16.83V32.44l-17,3.68V57.05a28.3,28.3,0,0,0-14.2-3.68c-16.19,0-28.92,12.51-28.92,28.5a28.25,28.25,0,0,0,28.4,28.6,25.12,25.12,0,0,0,14.93-4.83ZM320,67c5.36,0,9.88,3.47,11.67,8.83H308.47C310.15,70.3,314.36,67,320,67M291.33,82c0,16.2,13.25,28.82,30.28,28.82,9.36,0,16.2-2.53,23.25-8.42l-11.26-10c-2.63,2.74-6.52,4.21-11.14,4.21a14.39,14.39,0,0,1-13.68-8.83h39.65V83.55c0-17.67-11.88-30.39-28.08-30.39a28.57,28.57,0,0,0-29,28.81M262,51.58c6,0,9.36,3.78,9.36,8.31S268,68.2,262,68.2H244.11V51.58Zm-36,58.16h18.09V82.92h13.77l13.89,26.82H292l-16.2-29.45a22.27,22.27,0,0,0,13.88-20.72c0-13.25-10.41-23.45-26-23.45H226Z" fill="#fff"/></svg>
+        <span>› OpenShift Platform</span>
+      </div>
+      <div class="slide-label animate-in">—— Red Hat OpenShift · 2026</div>
+      <h1 class="animate-in">Intelligent <span class="accent">Autoscaling</span><br>on Red Hat OpenShift</h1>
+      <p class="subtitle animate-in">Automatically right-size, scale out, and optimize your workloads — containers and VMs, on a single platform</p>
+      <div class="tags animate-in">
+        <span class="tag accent">Horizontal Pod Autoscaler</span>
+        <span class="tag accent">Vertical Pod Autoscaler</span>
+        <span class="tag">Custom Metrics</span>
+        <span class="tag">OpenShift Virtualization</span>
+        <span class="tag">Observability</span>
+      </div>
+      <div class="attribution animate-in">Red Hat OpenShift · Platform Engineering</div>
+    </div>
+
+    <!-- SLIDE 2: THE COST OF STATIC -->
+    <div class="slide glow-left" data-notes="<strong>Industry context:</strong> Flexera's 2025 State of the Cloud report found that organizations waste an average of 32% of their cloud spend. For large enterprises, this can mean millions in idle compute annually.<br><br>The root cause is often that teams set resource requests once during initial deployment and never revisit them, leading to persistent over- or under-provisioning.">
+      <div class="slide-label animate-in">—— The Challenge</div>
+      <h2 class="animate-in"><img class="rh-icon small accent" src="https://cdn.jsdelivr.net/npm/@rhds/icons@2.1.0/standard/alert.svg" alt=""> Static Resource Allocation Is an <span class="accent">Expensive Gamble</span></h2>
+      <div class="four-stats animate-in">
+        <div class="stat-card">
+          <div class="stat-number">32%</div>
+          <div class="stat-label">Average cloud spend wasted on idle or over-provisioned resources</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-number">2 AM</div>
+          <div class="stat-label">When traffic spikes hit — and no one is watching to scale manually</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-number">10x</div>
+          <div class="stat-label">Typical gap between peak and baseline demand for web applications</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-number">Silos</div>
+          <div class="stat-label">VMs and containers managed separately, doubling operational overhead</div>
+        </div>
+      </div>
+      <p class="subtitle animate-in" style="margin-top: var(--rh-space-xl, 32px); font-style: italic; max-width: 700px;">"We set CPU requests to 500m because someone did it that way two years ago — and we've been paying for that guess ever since."</p>
+    </div>
+
+    <!-- SLIDE 3: OPENSHIFT AUTOSCALING TOOLKIT -->
+    <div class="slide glow-center" data-notes="<strong>Key insight:</strong> These four strategies are complementary, not competing. VPA right-sizes individual pod resources so HPA can scale horizontally with optimal efficiency. Custom metrics let you respond to real business demand rather than proxy signals.<br><br>OpenShift includes all of these capabilities as supported platform features — no third-party tools required.">
+      <div class="slide-label animate-in">—— The Solution</div>
+      <h2 class="animate-in"><img class="rh-icon small accent" src="https://cdn.jsdelivr.net/npm/@rhds/icons@2.1.0/standard/automation.svg" alt=""> OpenShift Gives You Four Ways to <span class="accent">Scale Intelligently</span></h2>
+      <div class="two-col animate-in">
+        <div class="col">
+          <div class="pillar">
+            <h3><span class="accent">HPA</span> — Scale Out</h3>
+            <p>Automatically add or remove pod replicas based on CPU, memory, or custom metrics. React to demand in real time.</p>
+          </div>
+          <div class="pillar">
+            <h3><span class="accent">VPA</span> — Scale Up</h3>
+            <p>Automatically adjust CPU and memory requests to match actual usage. Eliminate waste from over-provisioning and instability from under-provisioning.</p>
+          </div>
+        </div>
+        <div class="col">
+          <div class="pillar">
+            <h3><span class="accent">Custom Metrics</span> — Scale Smart</h3>
+            <p>Go beyond CPU and memory. Scale on requests per second, queue depth, active sessions — whatever matters to your business.</p>
+          </div>
+          <div class="pillar">
+            <h3><span class="accent">OpenShift Virt</span> — Scale Everything</h3>
+            <p>Bring virtual machines onto the same platform. Manage VMs alongside containers with unified networking, storage, and observability.</p>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- SLIDE 4: HPA CPU -->
+    <div class="slide" data-notes="<strong>How it works:</strong> The Horizontal Pod Autoscaler continuously monitors the CPU utilization of your pods. When average utilization exceeds the target (e.g., 50%), the HPA increases the replica count. When demand drops, it scales back down.<br><br><strong>Stabilization windows</strong> prevent flapping — OpenShift won't scale down too quickly after a brief dip in traffic. You configure min/max replicas to set bounds and control costs.<br><br>CPU-based HPA is the right starting point for most compute-bound web services, APIs, and microservices.">
+      <div class="slide-label animate-in">—— Horizontal Scaling</div>
+      <h2 class="animate-in"><img class="rh-icon small accent" src="https://cdn.jsdelivr.net/npm/@rhds/icons@2.1.0/standard/scalable.svg" alt=""> Automatic Horizontal Scaling <span class="accent">Absorbs Traffic Spikes</span></h2>
+      <div class="two-col animate-in">
+        <div class="col">
+          <h3>CPU-Based HPA</h3>
+          <p>The most common pattern. Set a CPU utilization target and OpenShift handles the rest — adding replicas as demand grows, removing them as it recedes.</p>
+          <div class="spec-grid" style="margin-top: var(--rh-space-md, 16px);">
+            <span class="spec-key">Trigger</span><span class="spec-val">CPU utilization exceeds target</span>
+            <span class="spec-key">Action</span><span class="spec-val accent">Add pod replicas</span>
+            <span class="spec-key">Bounds</span><span class="spec-val">Configurable min/max replicas</span>
+            <span class="spec-key">Stabilization</span><span class="spec-val">Prevents scale-down flapping</span>
+          </div>
+          <p style="margin-top: var(--rh-space-md, 16px);"><strong style="color: var(--text-primary);">Best for:</strong> Web frontends, APIs, stateless microservices</p>
+        </div>
+        <div class="col">
+          <h3>Configuration</h3>
+          <div class="code-block">
+<span class="kw">apiVersion:</span> autoscaling/v2
+<span class="kw">kind:</span> HorizontalPodAutoscaler
+<span class="kw">spec:</span>
+  <span class="kw">minReplicas:</span> <span class="val">1</span>
+  <span class="kw">maxReplicas:</span> <span class="val">10</span>
+  <span class="kw">metrics:</span>
+  - <span class="kw">type:</span> Resource
+    <span class="kw">resource:</span>
+      <span class="kw">name:</span> cpu
+      <span class="kw">target:</span>
+        <span class="kw">type:</span> Utilization
+        <span class="kw">averageUtilization:</span> <span class="val">50</span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- SLIDE 5: HPA CUSTOM METRICS -->
+    <div class="slide glow-left" data-notes="<strong>Why custom metrics matter:</strong> CPU utilization is a proxy signal — it correlates with demand but doesn't measure it directly. A service might be I/O-bound with low CPU but overwhelmed with requests. Custom metrics let you scale on the actual business signal.<br><br><strong>How it works in OpenShift:</strong> Your application exposes a Prometheus metric (e.g., a request counter). A ServiceMonitor scrapes it into User Workload Monitoring. The prometheus-adapter converts it into a Kubernetes custom metrics API value (e.g., rate of requests per second). The HPA queries this API and scales accordingly.<br><br>Examples: requests/second, queue depth, active WebSocket connections, pending orders, inference requests.">
+      <div class="slide-label animate-in">—— Custom Metrics Scaling</div>
+      <h2 class="animate-in"><img class="rh-icon small accent" src="https://cdn.jsdelivr.net/npm/@rhds/icons@2.1.0/standard/graph-line-up.svg" alt=""> Scale on What Actually <span class="accent">Matters to Your Business</span></h2>
+      <div class="two-col animate-in">
+        <div class="col">
+          <h3>Beyond CPU and Memory</h3>
+          <p>CPU is a proxy. Your real scaling signal might be requests per second, queue depth, or active sessions. OpenShift lets you scale on any Prometheus metric.</p>
+          <div style="display: flex; flex-direction: column; gap: var(--rh-space-sm, 8px); margin-top: var(--rh-space-md, 16px);">
+            <div class="arch-box" style="justify-content: center;">App exposes Prometheus metric</div>
+            <div class="arch-arrow-down">↓</div>
+            <div class="arch-box" style="justify-content: center;">ServiceMonitor scrapes to Prometheus</div>
+            <div class="arch-arrow-down">↓</div>
+            <div class="arch-box highlight" style="justify-content: center;">prometheus-adapter converts to rate</div>
+            <div class="arch-arrow-down">↓</div>
+            <div class="arch-box" style="justify-content: center;">custom.metrics.k8s.io API</div>
+            <div class="arch-arrow-down">↓</div>
+            <div class="arch-box highlight" style="justify-content: center;">HPA scales pods automatically</div>
+          </div>
+        </div>
+        <div class="col">
+          <h3>Example Custom Signals</h3>
+          <div style="display: flex; flex-direction: column; gap: var(--rh-space-md, 16px); margin-top: var(--rh-space-sm, 8px);">
+            <div class="pillar" style="padding: var(--rh-space-md, 16px);">
+              <h3 style="font-size: 1rem; margin-bottom: 0;"><span class="accent">Requests/Second</span></h3>
+              <p>Scale on actual throughput, not CPU proxy</p>
+            </div>
+            <div class="pillar" style="padding: var(--rh-space-md, 16px);">
+              <h3 style="font-size: 1rem; margin-bottom: 0;"><span class="accent">Queue Depth</span></h3>
+              <p>Add workers when messages back up</p>
+            </div>
+            <div class="pillar" style="padding: var(--rh-space-md, 16px);">
+              <h3 style="font-size: 1rem; margin-bottom: 0;"><span class="accent">Active Sessions</span></h3>
+              <p>Scale with real user concurrency</p>
+            </div>
+            <div class="pillar" style="padding: var(--rh-space-md, 16px);">
+              <h3 style="font-size: 1rem; margin-bottom: 0;"><span class="accent">Memory Utilization</span></h3>
+              <p>For batch, ETL, or data-heavy workloads</p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- SLIDE 6: VPA -->
+    <div class="slide" data-notes="<strong>The problem VPA solves:</strong> Choosing the right CPU and memory requests is one of the hardest parts of running Kubernetes. Set them too low and you get OOMKills, throttling, and poor performance. Set them too high and you waste capacity that could serve other workloads.<br><br><strong>How VPA works:</strong><br>1. <strong>Off mode:</strong> VPA observes actual resource usage and generates recommendations — you review before applying<br>2. <strong>Auto mode:</strong> VPA automatically adjusts resource requests and evicts pods to apply new sizes<br><br>Resource bounds (min/max) prevent runaway recommendations. VPA is complementary to HPA — use VPA to right-size individual pods, then HPA to scale the right-sized pods horizontally.">
+      <div class="slide-label animate-in">—— Vertical Scaling</div>
+      <h2 class="animate-in"><img class="rh-icon small accent" src="https://cdn.jsdelivr.net/npm/@rhds/icons@2.1.0/standard/it-optimization.svg" alt=""> Stop Guessing Resource Requests. <span class="accent">Let the Platform Decide.</span></h2>
+      <div class="two-col animate-in">
+        <div class="col">
+          <h3 style="color: var(--accent-light);">The Typical Approach</h3>
+          <div class="code-block">
+<span class="cmt"># Copied from a blog post 2 years ago</span>
+<span class="kw">resources:</span>
+  <span class="kw">requests:</span>
+    <span class="kw">cpu:</span> <span class="val">500m</span>    <span class="cmt"># maybe too much?</span>
+    <span class="kw">memory:</span> <span class="val">512Mi</span> <span class="cmt"># who knows?</span>
+          </div>
+          <p style="margin-top: var(--rh-space-md, 16px); color: var(--text-muted);">Over-provisioned pods waste cluster capacity. Under-provisioned pods crash under load. Either way, you lose.</p>
+        </div>
+        <div class="col">
+          <h3 style="color: #37a3a3;">With VPA</h3>
+          <div class="code-block">
+<span class="cmt"># VPA observes actual usage and adjusts</span>
+<span class="kw">resources:</span>
+  <span class="kw">requests:</span>
+    <span class="kw">cpu:</span> <span class="val">200m</span>    <span class="cmt"># right-sized</span>
+    <span class="kw">memory:</span> <span class="val">128Mi</span> <span class="cmt"># right-sized</span>
+          </div>
+          <p style="margin-top: var(--rh-space-md, 16px); color: var(--text-muted);">Right-sized pods mean stable performance, efficient bin-packing, and lower infrastructure costs.</p>
+        </div>
+      </div>
+      <div class="tags animate-in" style="margin-top: var(--rh-space-xl, 32px);">
+        <span class="tag">Off Mode: Recommend Only</span>
+        <span class="tag accent">Auto Mode: Apply + Evict</span>
+        <span class="tag">Configurable Bounds</span>
+      </div>
+      <div class="source animate-in">VPA complements HPA — right-size first, then scale horizontally</div>
+    </div>
+
+    <!-- SLIDE 7: COST OPTIMIZATION -->
+    <div class="slide glow-center" data-notes="<strong>How to calculate your savings:</strong><br><br>1. Run VPA in Off mode across your workloads for 1-2 weeks<br>2. Compare VPA recommendations against current resource requests<br>3. The delta is your over-provisioning waste<br><br>Organizations typically find that 60-70% of pods are over-provisioned by 2-5x. Right-sizing with VPA, then adding HPA for elastic scale-out, typically reduces compute costs by 30-50% while <em>improving</em> reliability.<br><br>The key insight: you don't save money by running fewer pods — you save money by running the right-sized pods and scaling them dynamically.">
+      <div class="slide-label animate-in">—— Business Impact</div>
+      <h2 class="animate-in"><img class="rh-icon small accent" src="https://cdn.jsdelivr.net/npm/@rhds/icons@2.1.0/standard/dollar-sign-decreasing.svg" alt=""> Right-Sizing and Autoscaling <span class="accent">Reduce Costs While Improving Reliability</span></h2>
+      <div class="four-stats animate-in">
+        <div class="stat-card">
+          <div class="stat-number">30–50%</div>
+          <div class="stat-label">Typical reduction in compute costs after VPA right-sizing + HPA elastic scaling</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-number">60–70%</div>
+          <div class="stat-label">Of pods found to be over-provisioned by 2–5x in typical clusters</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-number">Zero</div>
+          <div class="stat-label">Manual interventions needed — the platform scales and right-sizes continuously</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-number">24/7</div>
+          <div class="stat-label">Elastic response to demand — no pager, no human in the loop</div>
+        </div>
+      </div>
+      <p class="subtitle animate-in" style="margin-top: var(--rh-space-xl, 32px); max-width: 800px;">The goal isn't fewer pods — it's the <strong style="color: var(--text-primary);">right-sized pods</strong>, scaled <strong style="color: var(--text-primary);">dynamically</strong> to match real demand.</p>
+    </div>
+
+    <!-- SLIDE 8: OPENSHIFT VIRTUALIZATION -->
+    <div class="slide glow-left" data-notes="<strong>OpenShift Virtualization</strong> (powered by KubeVirt) lets you run virtual machines alongside containers on the same OpenShift cluster. VMs get the same networking (Services, Routes), storage (PVCs), and operational model (GitOps, oc CLI) as pods.<br><br><strong>Key benefits:</strong><br>- Consolidate VM and container infrastructure onto a single platform<br>- Eliminate separate vSphere/hypervisor management overhead<br>- Apply Kubernetes-native observability (Prometheus, OpenTelemetry) to VM workloads<br>- Migrate VMs incrementally — no big-bang replatforming required<br>- Cloud-init bootstrapping for configuration management<br><br>This is especially valuable for legacy workloads that can't be containerized but still need to participate in modern service architectures.">
+      <div class="slide-label animate-in">—— OpenShift Virtualization</div>
+      <h2 class="animate-in"><img class="rh-icon small accent" src="https://cdn.jsdelivr.net/npm/@rhds/icons@2.1.0/standard/virtual-server.svg" alt=""> Run VMs and Containers on <span class="accent">One Platform</span></h2>
+      <div class="two-col animate-in">
+        <div class="col">
+          <h3>Why It Matters</h3>
+          <p>Not every workload can be containerized today. Legacy databases, commercial software, and regulated systems still need VMs. OpenShift Virtualization brings them onto your Kubernetes platform.</p>
+          <ul style="list-style: none; padding: 0; margin-top: var(--rh-space-md, 16px);">
+            <li style="padding-left: 24px; position: relative; margin-bottom: 12px;"><span style="position: absolute; left: 0; top: 10px; width: 8px; height: 2px; background: var(--accent); display: block;"></span><strong style="color: var(--text-primary);">Same networking</strong> — VMs get K8s Services and Routes</li>
+            <li style="padding-left: 24px; position: relative; margin-bottom: 12px;"><span style="position: absolute; left: 0; top: 10px; width: 8px; height: 2px; background: var(--accent); display: block;"></span><strong style="color: var(--text-primary);">Same observability</strong> — Prometheus metrics and distributed traces</li>
+            <li style="padding-left: 24px; position: relative; margin-bottom: 12px;"><span style="position: absolute; left: 0; top: 10px; width: 8px; height: 2px; background: var(--accent); display: block;"></span><strong style="color: var(--text-primary);">Same operations</strong> — oc CLI, GitOps, single pane of glass</li>
+            <li style="padding-left: 24px; position: relative; margin-bottom: 12px;"><span style="position: absolute; left: 0; top: 10px; width: 8px; height: 2px; background: var(--accent); display: block;"></span><strong style="color: var(--text-primary);">Incremental migration</strong> — no big-bang replatforming</li>
+          </ul>
+        </div>
+        <div class="col">
+          <h3>Unified Architecture</h3>
+          <div style="display: flex; flex-direction: column; gap: var(--rh-space-sm, 8px); margin-top: var(--rh-space-sm, 8px);">
+            <div class="arch-box highlight" style="justify-content: center;">OpenShift Cluster</div>
+            <div style="display: flex; gap: var(--rh-space-md, 16px); justify-content: center;">
+              <div style="display: flex; flex-direction: column; gap: var(--rh-space-sm, 8px); align-items: center;">
+                <div class="arch-arrow-down">↓</div>
+                <div class="arch-box" style="flex-direction: column; padding: var(--rh-space-md, 16px);">
+                  <img class="rh-icon small" src="https://cdn.jsdelivr.net/npm/@rhds/icons@2.1.0/standard/container.svg" alt="">
+                  <span>Containers</span>
+                  <span class="arch-label">Pods + HPA/VPA</span>
+                </div>
+              </div>
+              <div style="display: flex; flex-direction: column; gap: var(--rh-space-sm, 8px); align-items: center;">
+                <div class="arch-arrow-down">↓</div>
+                <div class="arch-box teal" style="flex-direction: column; padding: var(--rh-space-md, 16px);">
+                  <img class="rh-icon small" src="https://cdn.jsdelivr.net/npm/@rhds/icons@2.1.0/standard/virtual-server.svg" alt="">
+                  <span>Virtual Machines</span>
+                  <span class="arch-label">KubeVirt</span>
+                </div>
+              </div>
+            </div>
+            <div class="arch-box" style="justify-content: center; margin-top: var(--rh-space-sm, 8px);">
+              <img class="rh-icon small" src="https://cdn.jsdelivr.net/npm/@rhds/icons@2.1.0/standard/interoperability.svg" alt="">
+              Shared: Networking · Storage · Monitoring · GitOps
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- SLIDE 9: A/B TESTING -->
+    <div class="slide" data-notes="<strong>How OpenShift Route weights work:</strong> OpenShift Routes support the 'alternateBackends' field, which lets you split traffic between multiple Services by weight — no service mesh or third-party tool required.<br><br>This is a native platform capability with zero additional infrastructure. Adjust weights at runtime with a single oc command. Combined with autoscaling, both versions scale independently based on their traffic share.<br><br>Use cases: canary deployments, A/B testing, blue-green rollouts, gradual migrations between application versions.">
+      <div class="slide-label animate-in">—— Progressive Delivery</div>
+      <h2 class="animate-in"><img class="rh-icon small accent" src="https://cdn.jsdelivr.net/npm/@rhds/icons@2.1.0/standard/code-branch.svg" alt=""> A/B Testing and Canary Rollouts <span class="accent">Built Into the Platform</span></h2>
+      <div class="content-body animate-in">
+        <p>OpenShift Routes natively split traffic between service versions by weight. No service mesh. No sidecar proxies. Just the platform.</p>
+        <div style="display: flex; gap: var(--rh-space-xl, 32px); align-items: center; margin-top: var(--rh-space-md, 16px); flex-wrap: wrap;">
+          <div style="display: flex; flex-direction: column; align-items: center; gap: var(--rh-space-sm, 8px);">
+            <div class="arch-box highlight" style="min-width: 140px; justify-content: center;">Version A — 90%</div>
+            <div class="arch-box teal" style="min-width: 140px; justify-content: center;">Version B — 10%</div>
+            <span class="arch-label">Canary</span>
+          </div>
+          <div class="arch-arrow">→</div>
+          <div style="display: flex; flex-direction: column; align-items: center; gap: var(--rh-space-sm, 8px);">
+            <div class="arch-box highlight" style="min-width: 140px; justify-content: center;">Version A — 50%</div>
+            <div class="arch-box teal" style="min-width: 140px; justify-content: center;">Version B — 50%</div>
+            <span class="arch-label">Validate</span>
+          </div>
+          <div class="arch-arrow">→</div>
+          <div style="display: flex; flex-direction: column; align-items: center; gap: var(--rh-space-sm, 8px);">
+            <div class="arch-box" style="min-width: 140px; justify-content: center; opacity: 0.4;">Version A — 0%</div>
+            <div class="arch-box teal" style="min-width: 140px; justify-content: center;">Version B — 100%</div>
+            <span class="arch-label">Promote</span>
+          </div>
+        </div>
+      </div>
+      <div class="code-block animate-in" style="margin-top: var(--rh-space-lg, 24px);">
+<span class="cmt"># Shift traffic at runtime — one command</span>
+$ oc set route-backends my-app service-v1=<span class="val">50</span> service-v2=<span class="val">50</span>
+      </div>
+      <div class="source animate-in">Both versions scale independently via HPA based on their traffic share</div>
+    </div>
+
+    <!-- SLIDE 10: OBSERVABILITY -->
+    <div class="slide glow-left" data-notes="<strong>Why observability matters for autoscaling:</strong> Autoscaling without observability is a black box. You need to see why the platform made a scaling decision, how your application responded, and whether the result was correct.<br><br>OpenShift provides all three pillars as supported platform components:<br>- <strong>Metrics:</strong> Built-in cluster monitoring + User Workload Monitoring for application metrics via ServiceMonitors<br>- <strong>Traces:</strong> Tempo Operator for distributed tracing with Jaeger UI<br>- <strong>Logs:</strong> Loki Operator + ClusterLogForwarder for structured log aggregation<br><br>PrometheusRules let you set alerts on autoscaling events — e.g., alert when HPA reaches maxReplicas (capacity ceiling) or when VPA recommends 10x more than the current request (severe under-provisioning).">
+      <div class="slide-label animate-in">—— Observability</div>
+      <h2 class="animate-in"><img class="rh-icon small accent" src="https://cdn.jsdelivr.net/npm/@rhds/icons@2.1.0/standard/analysis.svg" alt=""> You Can't Trust Autoscaling Without <span class="accent">Observability</span></h2>
+      <div class="three-col animate-in">
+        <div class="pillar">
+          <img class="rh-icon medium accent" src="https://cdn.jsdelivr.net/npm/@rhds/icons@2.1.0/standard/bar-graph.svg" alt="">
+          <h3>Metrics</h3>
+          <p><strong>Prometheus</strong> with User Workload Monitoring</p>
+          <p>ServiceMonitors scrape application metrics. PrometheusRules alert on scaling events. Custom metrics feed HPA decisions.</p>
+          <p style="color: var(--accent-light); font-family: var(--font-mono); font-size: 0.75rem; margin-top: auto;">Grafana Dashboards</p>
+        </div>
+        <div class="pillar">
+          <img class="rh-icon medium accent" src="https://cdn.jsdelivr.net/npm/@rhds/icons@2.1.0/standard/path.svg" alt="">
+          <h3>Traces</h3>
+          <p><strong>OpenTelemetry</strong> + Tempo + Jaeger UI</p>
+          <p>Distributed traces across services — including across the container-to-VM boundary. See exactly where latency lives.</p>
+          <p style="color: var(--accent-light); font-family: var(--font-mono); font-size: 0.75rem; margin-top: auto;">OTLP gRPC + HTTP</p>
+        </div>
+        <div class="pillar">
+          <img class="rh-icon medium accent" src="https://cdn.jsdelivr.net/npm/@rhds/icons@2.1.0/standard/paper-stack-lined.svg" alt="">
+          <h3>Logs</h3>
+          <p><strong>Loki</strong> via ClusterLogForwarder</p>
+          <p>Structured JSON logs aggregated and queryable. Correlate scaling events with application behavior in real time.</p>
+          <p style="color: var(--accent-light); font-family: var(--font-mono); font-size: 0.75rem; margin-top: auto;">LogQL Queries</p>
+        </div>
+      </div>
+      <div class="source animate-in">All three pillars are supported OpenShift platform components — no third-party tools required</div>
+    </div>
+
+    <!-- SLIDE 11: PUTTING IT ALL TOGETHER -->
+    <div class="slide glow-center" data-notes="<strong>Recommended adoption path:</strong><br><br>1. <strong>Start with VPA in Off mode</strong> — get right-sizing recommendations for your existing workloads without changing anything<br>2. <strong>Apply VPA recommendations</strong> — update resource requests based on observed usage<br>3. <strong>Add HPA for elastic workloads</strong> — start with CPU-based scaling for stateless services<br>4. <strong>Graduate to custom metrics</strong> — identify the real business signal for each service and scale on that<br>5. <strong>Consolidate VMs</strong> — bring virtual machines onto the same platform with OpenShift Virtualization<br>6. <strong>Instrument observability</strong> — ensure metrics, traces, and logs give you confidence in every scaling decision<br><br>You don't need to do everything at once. Each step delivers independent value.">
+      <div class="slide-label animate-in">—— Putting It Together</div>
+      <h2 class="animate-in"><img class="rh-icon small accent" src="https://cdn.jsdelivr.net/npm/@rhds/icons@2.1.0/standard/progression.svg" alt=""> A Practical Path to <span class="accent">Intelligent Autoscaling</span></h2>
+      <div class="content-body animate-in">
+        <div style="display: flex; flex-direction: column; gap: var(--rh-space-md, 16px); max-width: 800px;">
+          <div style="display: flex; align-items: flex-start; gap: var(--rh-space-md, 16px);">
+            <span style="font-family: var(--font-display); font-weight: 900; font-size: 1.5rem; color: var(--accent); min-width: 32px;">1</span>
+            <div>
+              <strong style="color: var(--text-primary);">Right-size with VPA recommendations</strong>
+              <p style="font-size: 1rem;">Deploy VPA in Off mode. Get data-driven resource requests for every workload — zero risk, immediate insight.</p>
+            </div>
+          </div>
+          <div style="display: flex; align-items: flex-start; gap: var(--rh-space-md, 16px);">
+            <span style="font-family: var(--font-display); font-weight: 900; font-size: 1.5rem; color: var(--accent); min-width: 32px;">2</span>
+            <div>
+              <strong style="color: var(--text-primary);">Add HPA for elastic scale-out</strong>
+              <p style="font-size: 1rem;">Start with CPU-based HPA for stateless services. Graduate to custom metrics as you identify real demand signals.</p>
+            </div>
+          </div>
+          <div style="display: flex; align-items: flex-start; gap: var(--rh-space-md, 16px);">
+            <span style="font-family: var(--font-display); font-weight: 900; font-size: 1.5rem; color: var(--accent); min-width: 32px;">3</span>
+            <div>
+              <strong style="color: var(--text-primary);">Consolidate VMs onto the same platform</strong>
+              <p style="font-size: 1rem;">Bring legacy workloads to OpenShift Virtualization. Eliminate infrastructure silos and unify operations.</p>
+            </div>
+          </div>
+          <div style="display: flex; align-items: flex-start; gap: var(--rh-space-md, 16px);">
+            <span style="font-family: var(--font-display); font-weight: 900; font-size: 1.5rem; color: var(--accent); min-width: 32px;">4</span>
+            <div>
+              <strong style="color: var(--text-primary);">Instrument observability across everything</strong>
+              <p style="font-size: 1rem;">Metrics, traces, and logs give you confidence in every scaling decision — and evidence for the next optimization.</p>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="source animate-in">Each step delivers independent value — you don't need to do everything at once</div>
+    </div>
+
+    <!-- SLIDE 12: KEY TAKEAWAYS -->
+    <div class="slide" data-notes="<strong>Summary:</strong> OpenShift provides a complete autoscaling toolkit — HPA for horizontal scaling, VPA for vertical right-sizing, custom metrics for business-driven scaling, and OpenShift Virtualization for bringing VMs into the same managed ecosystem. Combined with built-in observability (Prometheus, Tempo, Loki), you get an intelligent, self-adjusting platform that reduces cost and improves reliability simultaneously.">
+      <div class="slide-label animate-in">—— Key Takeaways</div>
+      <h2 class="animate-in"><img class="rh-icon small accent" src="https://cdn.jsdelivr.net/npm/@rhds/icons@2.1.0/standard/checklist.svg" alt=""> Intelligent Autoscaling on <span class="accent">OpenShift</span></h2>
+      <div class="content-body animate-in">
+        <ul>
+          <li><strong style="color: var(--text-primary);">HPA scales out automatically</strong> — add replicas based on CPU, memory, or custom metrics to handle demand elastically</li>
+          <li><strong style="color: var(--text-primary);">VPA right-sizes resources</strong> — eliminate the guesswork of CPU and memory requests with data-driven recommendations</li>
+          <li><strong style="color: var(--text-primary);">Custom metrics scale on real business signals</strong> — requests/second, queue depth, active sessions — not just CPU proxy</li>
+          <li><strong style="color: var(--text-primary);">OpenShift Virtualization unifies VMs and containers</strong> — one platform, one operational model, one set of tools</li>
+          <li><strong style="color: var(--text-primary);">Built-in observability makes scaling trustworthy</strong> — see every scaling decision, trace every request, query every log</li>
+          <li><strong style="color: var(--text-primary);">Progressive delivery is a platform feature</strong> — Route-based A/B testing and canary rollouts with zero extra infrastructure</li>
+        </ul>
+      </div>
+    </div>
+
+    <!-- SLIDE 13: LIVE DEMO CTA -->
+    <div class="slide glow-strong" data-notes="<strong>What the demo covers:</strong> A live e-commerce application with 6 microservices demonstrating all four autoscaling strategies in real time — CPU-based HPA, custom metrics HPA, memory-based HPA, and VPA right-sizing. Includes OpenShift Virtualization (payment service in a VM), A/B testing with Route weights, and full observability with Grafana dashboards, Jaeger traces, and Loki logs.">
+      <div class="slide-label animate-in">—— See It In Action</div>
+      <h2 class="animate-in">Let's See <span class="accent">Autoscaling in Action</span></h2>
+      <div class="content-body animate-in">
+        <p style="font-size: var(--rh-font-size-body-text-xl, 1.25rem); color: var(--text-primary); max-width: 700px;">We'll deploy a live microservices application, drive real traffic, and watch OpenShift scale, right-size, and balance — automatically.</p>
+        <div style="display: flex; gap: var(--rh-space-md, 16px); flex-wrap: wrap; margin-top: var(--rh-space-md, 16px);">
+          <div class="pillar" style="flex: 1; min-width: 200px;">
+            <h3 style="font-size: 1rem;"><span class="accent">Watch HPA</span> react to load</h3>
+            <p>Pods scale from 1 to many as traffic surges across CPU, memory, and custom metrics</p>
+          </div>
+          <div class="pillar" style="flex: 1; min-width: 200px;">
+            <h3 style="font-size: 1rem;"><span class="accent">Watch VPA</span> right-size pods</h3>
+            <p>See undersized pods get data-driven recommendations and automatic resource adjustment</p>
+          </div>
+          <div class="pillar" style="flex: 1; min-width: 200px;">
+            <h3 style="font-size: 1rem;"><span class="accent">Watch traces</span> span VM boundaries</h3>
+            <p>Distributed traces flow seamlessly from containers to a KubeVirt VM and back</p>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- SLIDE 14: THANK YOU -->
+    <div class="slide thank-you-slide glow-strong" data-notes="<strong>Resources:</strong><br>- OpenShift HPA docs: https://docs.openshift.com/container-platform/latest/nodes/pods/nodes-pods-autoscaling.html<br>- VPA docs: https://docs.openshift.com/container-platform/latest/nodes/pods/nodes-pods-vertical-autoscaler.html<br>- OpenShift Virtualization: https://docs.openshift.com/container-platform/latest/virt/about_virt/about-virt.html<br>- Custom Metrics Autoscaler: https://docs.openshift.com/container-platform/latest/nodes/cma/nodes-cma-autoscaling-custom.html">
+      <h1 class="animate-in">Thank <span class="accent">You</span></h1>
+      <p class="subtitle animate-in" style="text-align: center; max-width: 100%;">Intelligent Autoscaling on Red Hat OpenShift</p>
+      <div class="tags animate-in" style="justify-content: center;">
+        <span class="tag">HPA</span>
+        <span class="tag">VPA</span>
+        <span class="tag">Custom Metrics</span>
+        <span class="tag">OpenShift Virtualization</span>
+      </div>
+      <div class="logo-footer animate-in">
+        <svg class="rh-logo large" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 613 145" role="img" aria-label="Red Hat"><title>Red Hat</title><path d="M127.47,83.49c12.51,0,30.61-2.58,30.61-17.46a14,14,0,0,0-.31-3.42l-7.45-32.36c-1.72-7.12-3.23-10.35-15.73-16.6C124.89,8.69,103.76.5,97.51.5,91.69.5,90,8,83.06,8c-6.68,0-11.64-5.6-17.89-5.6-6,0-9.91,4.09-12.93,12.5,0,0-8.41,23.72-9.49,27.16A6.43,6.43,0,0,0,42.53,44c0,9.22,36.3,39.45,84.94,39.45M160,72.07c1.73,8.19,1.73,9.05,1.73,10.13,0,14-15.74,21.77-36.43,21.77C78.54,104,37.58,76.6,37.58,58.49a18.45,18.45,0,0,1,1.51-7.33C22.27,52,.5,55,.5,74.22c0,31.48,74.59,70.28,133.65,70.28,45.28,0,56.7-20.48,56.7-36.65,0-12.72-11-27.16-30.83-35.78" fill="#e00"/><path d="M160,72.07c1.73,8.19,1.73,9.05,1.73,10.13,0,14-15.74,21.77-36.43,21.77C78.54,104,37.58,76.6,37.58,58.49a18.45,18.45,0,0,1,1.51-7.33l3.66-9.06A6.43,6.43,0,0,0,42.53,44c0,9.22,36.3,39.45,84.94,39.45,12.51,0,30.61-2.58,30.61-17.46a14,14,0,0,0-.31-3.42Z"/><path d="M579.74,92.8c0,11.89,7.15,17.67,20.19,17.67a52.11,52.11,0,0,0,11.89-1.68V95a24.84,24.84,0,0,1-7.68,1.16c-5.37,0-7.36-1.68-7.36-6.73V68.3h15.56V54.1H596.78v-18l-17,3.68V54.1H568.49V68.3h11.25Zm-53,.32c0-3.68,3.69-5.47,9.26-5.47a43.12,43.12,0,0,1,10.1,1.26v7.15a21.51,21.51,0,0,1-10.63,2.63c-5.46,0-8.73-2.1-8.73-5.57m5.2,17.56c6,0,10.84-1.26,15.36-4.31v3.37h16.82V74.08c0-13.56-9.14-21-24.39-21-8.52,0-16.94,2-26,6.1l6.1,12.52c6.52-2.74,12-4.42,16.83-4.42,7,0,10.62,2.73,10.62,8.31v2.73a49.53,49.53,0,0,0-12.62-1.58c-14.31,0-22.93,6-22.93,16.73,0,9.78,7.78,17.24,20.19,17.24m-92.44-.94h18.09V80.92h30.29v28.82H506V36.12H487.93V64.41H457.64V36.12H439.55ZM370.62,81.87c0-8,6.31-14.1,14.62-14.1A17.22,17.22,0,0,1,397,72.09V91.54A16.36,16.36,0,0,1,385.24,96c-8.2,0-14.62-6.1-14.62-14.09m26.61,27.87h16.83V32.44l-17,3.68V57.05a28.3,28.3,0,0,0-14.2-3.68c-16.19,0-28.92,12.51-28.92,28.5a28.25,28.25,0,0,0,28.4,28.6,25.12,25.12,0,0,0,14.93-4.83ZM320,67c5.36,0,9.88,3.47,11.67,8.83H308.47C310.15,70.3,314.36,67,320,67M291.33,82c0,16.2,13.25,28.82,30.28,28.82,9.36,0,16.2-2.53,23.25-8.42l-11.26-10c-2.63,2.74-6.52,4.21-11.14,4.21a14.39,14.39,0,0,1-13.68-8.83h39.65V83.55c0-17.67-11.88-30.39-28.08-30.39a28.57,28.57,0,0,0-29,28.81M262,51.58c6,0,9.36,3.78,9.36,8.31S268,68.2,262,68.2H244.11V51.58Zm-36,58.16h18.09V82.92h13.77l13.89,26.82H292l-16.2-29.45a22.27,22.27,0,0,0,13.88-20.72c0-13.25-10.41-23.45-26-23.45H226Z" fill="#fff"/></svg>
+      </div>
+    </div>
+
+  </div>
+
+  <div class="controls">
+    <div class="nav-hint">&larr; &rarr; or click to navigate &middot; N for notes</div>
+    <div class="progress"><span class="current">1</span> / <span class="total">14</span></div>
+  </div>
+
+  <div class="notes-panel"></div>
+
+  <script>
+    (function() {
+      const slides = document.querySelectorAll('.slide');
+      const currentEl = document.querySelector('.current');
+      const totalEl = document.querySelector('.total');
+      const notesPanel = document.querySelector('.notes-panel');
+      let idx = 0;
+      let notesVisible = false;
+
+      totalEl.textContent = slides.length;
+
+      function pauseAllMedia() {
+        document.querySelectorAll('.slide:not(.active) video').forEach(v => v.pause());
+        document.querySelectorAll('.slide:not(.active) iframe').forEach(f => {
+          f.contentWindow.postMessage('{"event":"command","func":"pauseVideo","args":""}', '*');
+          f.contentWindow.postMessage('{"method":"pause"}', '*');
+        });
+      }
+
+      function playActiveMedia() {
+        document.querySelectorAll('.slide.active video').forEach(v => v.play());
+        document.querySelectorAll('.slide.active iframe').forEach(f => {
+          f.contentWindow.postMessage('{"event":"command","func":"playVideo","args":""}', '*');
+          f.contentWindow.postMessage('{"method":"play"}', '*');
+        });
+      }
+
+      function show(i) {
+        slides.forEach((s, j) => {
+          s.classList.toggle('active', j === i);
+          s.style.display = j === i ? 'flex' : 'none';
+        });
+        currentEl.textContent = i + 1;
+        pauseAllMedia();
+        playActiveMedia();
+        if (notesVisible && notesPanel) {
+          const note = slides[i].dataset.notes || '';
+          notesPanel.innerHTML = note;
+        }
+      }
+
+      function next() { if (idx < slides.length - 1) { idx++; show(idx); } }
+      function prev() { if (idx > 0) { idx--; show(idx); } }
+
+      document.addEventListener('keydown', (e) => {
+        if (e.key === 'ArrowRight' || e.key === ' ') { e.preventDefault(); next(); }
+        if (e.key === 'ArrowLeft') { prev(); }
+        if (e.key === 'n' || e.key === 'N') {
+          notesVisible = !notesVisible;
+          if (notesPanel) notesPanel.classList.toggle('visible', notesVisible);
+          show(idx);
+        }
+      });
+
+      document.addEventListener('click', (e) => {
+        if (e.target.closest('.controls') || e.target.closest('.notes-panel') || e.target.closest('.video-container') || e.target.closest('.media-container')) return;
+        const x = e.clientX / window.innerWidth;
+        x > 0.5 ? next() : prev();
+      });
+
+      let touchStartX = 0;
+      document.addEventListener('touchstart', (e) => { touchStartX = e.touches[0].clientX; });
+      document.addEventListener('touchend', (e) => {
+        const diff = e.changedTouches[0].clientX - touchStartX;
+        if (Math.abs(diff) > 50) { diff < 0 ? next() : prev(); }
+      });
+
+      show(0);
+    })();
+  </script>
+</body>
+</html>

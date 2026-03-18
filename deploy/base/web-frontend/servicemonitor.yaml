@@ -1,0 +1,14 @@
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  name: web-frontend
+  labels:
+    app: web-frontend
+spec:
+  selector:
+    matchLabels:
+      app: web-frontend
+  endpoints:
+  - port: http
+    path: /metrics
+    interval: 15s

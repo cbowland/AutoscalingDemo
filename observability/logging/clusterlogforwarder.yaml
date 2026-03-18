@@ -1,0 +1,33 @@
+apiVersion: observability.openshift.io/v1
+kind: ClusterLogForwarder
+metadata:
+  name: shopscale-logs
+  namespace: openshift-logging
+spec:
+  serviceAccount:
+    name: cluster-logging-operator
+  outputs:
+  - name: loki-output
+    type: lokiStack
+    lokiStack:
+      target:
+        name: shopscale-logging
+        namespace: openshift-logging
+      authentication:
+        token:
+          from: serviceAccount
+  pipelines:
+  - name: shopscale-app-logs
+    inputRefs:
+    - application
+    outputRefs:
+    - loki-output
+    filterRefs:
+    - shopscale-filter
+  filters:
+  - name: shopscale-filter
+    type: kubeAPIAudit
+    drop:
+    - test:
+      - field: .kubernetes.namespace_name
+        notMatches: "shopscale"

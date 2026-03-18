@@ -1,0 +1,37 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: load-generator
+  labels:
+    app: load-generator
+spec:
+  replicas: 0
+  selector:
+    matchLabels:
+      app: load-generator
+  template:
+    metadata:
+      labels:
+        app: load-generator
+    spec:
+      containers:
+      - name: locust
+        image: shopscale/load-generator:latest
+        ports:
+        - containerPort: 8089
+        envFrom:
+        - configMapRef:
+            name: loadgen-config
+        command: ["locust"]
+        args:
+        - "--headless"
+        - "--host=$(LOCUST_HOST)"
+        - "-u=$(LOCUST_USERS)"
+        - "-r=$(LOCUST_SPAWN_RATE)"
+        resources:
+          requests:
+            cpu: 100m
+            memory: 256Mi
+          limits:
+            cpu: 500m
+            memory: 512Mi

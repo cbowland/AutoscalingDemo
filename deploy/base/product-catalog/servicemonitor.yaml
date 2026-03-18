@@ -1,0 +1,14 @@
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  name: product-catalog
+  labels:
+    app: product-catalog
+spec:
+  selector:
+    matchLabels:
+      app: product-catalog
+  endpoints:
+  - port: http
+    path: /metrics
+    interval: 15s

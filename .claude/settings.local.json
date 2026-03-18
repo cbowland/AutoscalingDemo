@@ -1,0 +1,21 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(find deploy/ -name '*.yaml' -not -path 'deploy/base/namespace.yaml' -exec grep -l 'namespace: shopscale' {})",
+      "Bash(find deploy/ -name '*.yaml' -not -path 'deploy/base/namespace.yaml' -not -path 'deploy/base/kustomization.yaml' -exec grep -l 'namespace: shopscale' {})",
+      "Bash(while read:*)",
+      "Bash(do sed:*)",
+      "Bash(done)",
+      "Bash(kustomize build:*)",
+      "Bash(brew list:*)",
+      "Bash(kubectl kustomize:*)",
+      "Bash(kubectl version:*)",
+      "Bash(awk 'BEGIN{p=0} /kind: ConfigMap/{p=1} p{print} /^---/{if\\(p\\)p=0}')",
+      "Bash(xxd /Users/cbowland/workspace/AutoscalingDemo/deploy/base/config/shared.env)",
+      "Read(//private/tmp/**)",
+      "Bash(mkdir -p ktest)",
+      "Bash(ktest/kustomization.yaml:*)",
+      "Bash(git add:*)"
+    ]
+  }
+}
