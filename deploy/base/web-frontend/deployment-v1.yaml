@@ -17,6 +17,7 @@ spec:
         app: web-frontend
         version: v1
     spec:
+      serviceAccountName: web-frontend
       containers:
       - name: web-frontend
         image: shopscale/web-frontend:latest
@@ -30,6 +31,10 @@ spec:
           value: "v1"
         - name: OTEL_SERVICE_NAME
           value: "web-frontend"
+        - name: NAMESPACE
+          valueFrom:
+            fieldRef:
+              fieldPath: metadata.namespace
         resources:
           requests:
             cpu: 100m

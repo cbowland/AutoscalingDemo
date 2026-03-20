@@ -1,0 +1,388 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ShopScale - Autoscaling Dashboard</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { font-family: 'Red Hat Display', 'Segoe UI', Arial, sans-serif; background: #151515; color: #e0e0e0; }
+        .header {
+            background: linear-gradient(135deg, #0066CC 0%, #004080 100%);
+            padding: 16px 24px;
+            display: flex; justify-content: space-between; align-items: center;
+        }
+        .header h1 { font-size: 22px; color: white; }
+        .header .meta { color: rgba(255,255,255,0.7); font-size: 13px; }
+        .header .status-dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: #3E8635; margin-right: 6px; animation: pulse 2s infinite; }
+        @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.4; } }
+        .main { display: flex; height: calc(100vh - 56px); }
+        .services-panel { flex: 1; overflow-y: auto; padding: 20px; }
+        .events-panel { width: 340px; background: #1a1a1a; border-left: 1px solid #333; overflow-y: auto; padding: 16px; }
+        .events-panel h2 { font-size: 14px; text-transform: uppercase; letter-spacing: 1px; color: #888; margin-bottom: 12px; }
+
+        /* Service groups */
+        .service-group { margin-bottom: 24px; }
+        .service-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; padding-bottom: 6px; border-bottom: 2px solid #333; }
+        .service-name { font-size: 16px; font-weight: 600; color: #73BCF7; }
+        .autoscaler-badge { font-size: 11px; padding: 2px 8px; border-radius: 10px; font-weight: 600; text-transform: uppercase; }
+        .badge-hpa { background: rgba(62, 134, 53, 0.2); color: #3E8635; border: 1px solid #3E8635; }
+        .badge-vpa { background: rgba(240, 171, 0, 0.2); color: #F0AB00; border: 1px solid #F0AB00; }
+
+        /* HPA/VPA status bars */
+        .scaler-info { background: #1e1e1e; border-radius: 6px; padding: 10px 14px; margin-bottom: 10px; }
+        .scaler-row { display: flex; justify-content: space-between; align-items: center; font-size: 13px; margin-bottom: 6px; }
+        .scaler-row:last-child { margin-bottom: 0; }
+        .scaler-label { color: #888; }
+        .scaler-value { font-weight: 600; }
+        .replica-bar { height: 6px; background: #333; border-radius: 3px; flex: 1; margin: 0 10px; position: relative; }
+        .replica-bar-fill { height: 100%; border-radius: 3px; background: #0066CC; transition: width 0.6s ease; }
+        .metric-bar { height: 4px; background: #333; border-radius: 2px; margin-top: 4px; position: relative; }
+        .metric-bar-fill { height: 100%; border-radius: 2px; transition: width 0.6s ease; }
+        .metric-ok { background: #3E8635; }
+        .metric-warn { background: #F0AB00; }
+        .metric-crit { background: #C9190B; }
+
+        /* Pod tiles */
+        .pod-grid { display: flex; flex-wrap: wrap; gap: 8px; }
+        .pod-tile {
+            background: #1e1e1e; border: 1px solid #333; border-radius: 8px;
+            padding: 12px; min-width: 200px; flex: 1; max-width: 280px;
+            transition: all 0.4s ease; animation: fadeIn 0.5s ease;
+        }
+        .pod-tile.scaling-up { animation: scaleIn 0.6s ease; border-color: #3E8635; }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+        @keyframes scaleIn { from { opacity: 0; transform: scale(0.8); border-color: #3E8635; box-shadow: 0 0 20px rgba(62,134,53,0.4); } to { opacity: 1; transform: scale(1); } }
+        .pod-name { font-size: 12px; font-family: monospace; color: #73BCF7; margin-bottom: 6px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .pod-phase { font-size: 11px; font-weight: 600; padding: 1px 6px; border-radius: 3px; display: inline-block; margin-bottom: 8px; }
+        .phase-Running { background: rgba(62,134,53,0.2); color: #3E8635; }
+        .phase-Pending { background: rgba(240,171,0,0.2); color: #F0AB00; }
+        .phase-Failed { background: rgba(201,25,11,0.2); color: #C9190B; }
+        .phase-Succeeded { background: rgba(136,136,136,0.2); color: #888; }
+
+        /* Resource bars */
+        .resource-row { display: flex; align-items: center; margin-bottom: 4px; font-size: 11px; }
+        .resource-label { width: 32px; color: #888; text-transform: uppercase; font-size: 10px; }
+        .resource-bar-outer { flex: 1; height: 8px; background: #333; border-radius: 4px; margin: 0 6px; overflow: hidden; }
+        .resource-bar-inner { height: 100%; border-radius: 4px; transition: width 0.6s ease, background 0.3s ease; min-width: 2px; }
+        .resource-text { width: 60px; text-align: right; font-family: monospace; font-size: 10px; color: #aaa; }
+
+        /* VPA recommendation indicator */
+        .vpa-rec { font-size: 11px; margin-top: 6px; padding: 4px 8px; background: rgba(240,171,0,0.1); border-left: 3px solid #F0AB00; border-radius: 0 4px 4px 0; }
+
+        /* Events */
+        .event-item { padding: 8px 0; border-bottom: 1px solid #252525; font-size: 12px; animation: fadeIn 0.3s ease; }
+        .event-time { color: #666; font-size: 11px; font-family: monospace; }
+        .event-msg { margin-top: 3px; color: #ccc; line-height: 1.4; }
+        .event-obj { color: #73BCF7; font-weight: 500; }
+
+        /* Summary bar */
+        .summary-bar { display: flex; gap: 20px; padding: 12px 20px; background: #1a1a1a; border-bottom: 1px solid #333; }
+        .summary-item { display: flex; align-items: center; gap: 6px; font-size: 13px; }
+        .summary-num { font-size: 20px; font-weight: 700; color: #73BCF7; }
+
+        /* Connection error */
+        .error-banner { background: rgba(201,25,11,0.15); border: 1px solid #C9190B; color: #C9190B; padding: 10px 20px; text-align: center; font-size: 13px; display: none; }
+
+        .no-data { color: #555; font-style: italic; font-size: 13px; padding: 20px; text-align: center; }
+    </style>
+</head>
+<body>
+    <div class="header">
+        <h1><span class="status-dot" id="statusDot"></span>ShopScale Autoscaling Dashboard</h1>
+        <div class="meta">
+            Namespace: <strong id="nsLabel">shopscale</strong> |
+            Polling: <strong>5s</strong> |
+            <span id="lastUpdate">--</span>
+        </div>
+    </div>
+    <div class="error-banner" id="errorBanner">Unable to connect to cluster API. Retrying...</div>
+    <div class="summary-bar" id="summaryBar">
+        <div class="summary-item"><span class="summary-num" id="totalPods">0</span> Pods</div>
+        <div class="summary-item"><span class="summary-num" id="totalHPA">0</span> HPAs</div>
+        <div class="summary-item"><span class="summary-num" id="totalVPA">0</span> VPAs</div>
+        <div class="summary-item"><span class="summary-num" id="runningPods">0</span> Running</div>
+        <div class="summary-item"><span class="summary-num" id="pendingPods">0</span> Pending</div>
+    </div>
+    <div class="main">
+        <div class="services-panel" id="servicesPanel">
+            <div class="no-data">Connecting to cluster...</div>
+        </div>
+        <div class="events-panel">
+            <h2>Scaling Events</h2>
+            <div id="eventsList"><div class="no-data">No events yet</div></div>
+        </div>
+    </div>
+
+    <script>
+        const SERVICE_ORDER = ['web-frontend', 'product-catalog', 'cart-service', 'order-service', 'payment-gateway', 'load-generator'];
+        const SERVICE_COLORS = {
+            'web-frontend': '#0066CC',
+            'product-catalog': '#3E8635',
+            'cart-service': '#F0AB00',
+            'order-service': '#8F4700',
+            'payment-gateway': '#C9190B',
+            'load-generator': '#6753AC',
+        };
+        let previousPodNames = new Set();
+        let pollInterval = null;
+
+        function parseCpu(val) {
+            if (!val) return 0;
+            val = String(val);
+            if (val.endsWith('n')) return parseInt(val) / 1e6;
+            if (val.endsWith('u')) return parseInt(val) / 1e3;
+            if (val.endsWith('m')) return parseInt(val);
+            return parseFloat(val) * 1000;
+        }
+
+        function parseMemory(val) {
+            if (!val) return 0;
+            val = String(val);
+            if (val.endsWith('Ki')) return parseInt(val) / 1024;
+            if (val.endsWith('Mi')) return parseInt(val);
+            if (val.endsWith('Gi')) return parseInt(val) * 1024;
+            if (val.endsWith('k')) return parseInt(val) / 1024;
+            return parseInt(val) / (1024 * 1024);
+        }
+
+        function formatCpu(millicores) {
+            if (millicores >= 1000) return (millicores / 1000).toFixed(1) + ' cores';
+            return Math.round(millicores) + 'm';
+        }
+
+        function formatMemory(mi) {
+            if (mi >= 1024) return (mi / 1024).toFixed(1) + 'Gi';
+            return Math.round(mi) + 'Mi';
+        }
+
+        function usageColor(pct) {
+            if (pct > 90) return '#C9190B';
+            if (pct > 70) return '#F0AB00';
+            return '#3E8635';
+        }
+
+        function metricBarClass(pct) {
+            if (pct > 90) return 'metric-crit';
+            if (pct > 70) return 'metric-warn';
+            return 'metric-ok';
+        }
+
+        function timeAgo(iso) {
+            if (!iso) return '';
+            const diff = (Date.now() - new Date(iso).getTime()) / 1000;
+            if (diff < 60) return Math.floor(diff) + 's ago';
+            if (diff < 3600) return Math.floor(diff / 60) + 'm ago';
+            if (diff < 86400) return Math.floor(diff / 3600) + 'h ago';
+            return Math.floor(diff / 86400) + 'd ago';
+        }
+
+        function buildPodTile(pod, metrics, isNew, vpas) {
+            const container = pod.containers[0] || {};
+            const usage = metrics[pod.name] ? metrics[pod.name][container.name] || {} : {};
+
+            const cpuReq = parseCpu(container.requests?.cpu);
+            const cpuLim = parseCpu(container.limits?.cpu);
+            const cpuUsed = parseCpu(usage.cpu);
+            const cpuMax = cpuLim || cpuReq || 1000;
+            const cpuPct = cpuMax > 0 ? Math.min((cpuUsed / cpuMax) * 100, 100) : 0;
+
+            const memReq = parseMemory(container.requests?.memory);
+            const memLim = parseMemory(container.limits?.memory);
+            const memUsed = parseMemory(usage.memory);
+            const memMax = memLim || memReq || 512;
+            const memPct = memMax > 0 ? Math.min((memUsed / memMax) * 100, 100) : 0;
+
+            // Find VPA recommendation for this pod
+            let vpaRec = null;
+            for (const vpa of vpas) {
+                if (pod.app === vpa.target || pod.name.startsWith(vpa.target)) {
+                    if (vpa.recommendations && vpa.recommendations.length > 0) {
+                        vpaRec = vpa.recommendations[0];
+                    }
+                }
+            }
+
+            let vpaHtml = '';
+            if (vpaRec) {
+                vpaHtml = `<div class="vpa-rec">VPA target: ${vpaRec.target_cpu || '?'} CPU, ${vpaRec.target_memory || '?'} mem</div>`;
+            }
+
+            return `
+                <div class="pod-tile ${isNew ? 'scaling-up' : ''}" id="pod-${pod.name}">
+                    <div class="pod-name" title="${pod.name}">${pod.name}</div>
+                    <span class="pod-phase phase-${pod.phase}">${pod.phase}</span>
+                    <span style="font-size:11px;color:#666;margin-left:4px">${timeAgo(pod.start_time)}</span>
+                    <div style="margin-top:8px">
+                        <div class="resource-row">
+                            <span class="resource-label">CPU</span>
+                            <div class="resource-bar-outer">
+                                <div class="resource-bar-inner" style="width:${cpuPct}%;background:${usageColor(cpuPct)}"></div>
+                            </div>
+                            <span class="resource-text">${formatCpu(cpuUsed)}/${formatCpu(cpuMax)}</span>
+                        </div>
+                        <div class="resource-row">
+                            <span class="resource-label">MEM</span>
+                            <div class="resource-bar-outer">
+                                <div class="resource-bar-inner" style="width:${memPct}%;background:${usageColor(memPct)}"></div>
+                            </div>
+                            <span class="resource-text">${formatMemory(memUsed)}/${formatMemory(memMax)}</span>
+                        </div>
+                    </div>
+                    <div style="margin-top:6px;font-size:10px;color:#555">
+                        Req: ${container.requests?.cpu || '?'} / ${container.requests?.memory || '?'} |
+                        Lim: ${container.limits?.cpu || '?'} / ${container.limits?.memory || '?'}
+                    </div>
+                    ${vpaHtml}
+                </div>
+            `;
+        }
+
+        function buildScalerInfo(service, hpas, vpas) {
+            const hpa = hpas.find(h => h.target && (h.target === service || h.target.startsWith(service)));
+            const vpa = vpas.find(v => v.target && (v.target === service || v.target.startsWith(service)));
+            if (!hpa && !vpa) return '';
+
+            let html = '<div class="scaler-info">';
+
+            if (hpa) {
+                const current = hpa.current_replicas || 0;
+                const desired = hpa.desired_replicas || 0;
+                const max = hpa.max_replicas || 1;
+                const min = hpa.min_replicas || 1;
+                const pct = ((current - min) / (max - min)) * 100 || 0;
+
+                html += `
+                    <div class="scaler-row">
+                        <span class="scaler-label">Replicas:</span>
+                        <span class="scaler-value" style="min-width:30px"> ${current}</span>
+                        <div class="replica-bar"><div class="replica-bar-fill" style="width:${pct}%"></div></div>
+                        <span class="scaler-label">${min}-${max}</span>
+                    </div>`;
+
+                if (hpa.current_metrics && hpa.current_metrics.length > 0) {
+                    for (const cm of hpa.current_metrics) {
+                        const target = hpa.metrics?.find(m => m.name === cm.name);
+                        const targetVal = target ? target.target : 0;
+                        const currentVal = cm.current || 0;
+                        const mPct = targetVal > 0 ? Math.min((parseFloat(currentVal) / parseFloat(targetVal)) * 100, 100) : 0;
+                        html += `
+                            <div class="scaler-row">
+                                <span class="scaler-label">${cm.name}</span>
+                                <span class="scaler-value">${currentVal}${cm.type === 'Resource' ? '%' : ''}</span>
+                                <span class="scaler-label" style="margin-left:6px">target: ${targetVal}${cm.type === 'Resource' ? '%' : ''}</span>
+                            </div>
+                            <div class="metric-bar"><div class="metric-bar-fill ${metricBarClass(mPct)}" style="width:${mPct}%"></div></div>`;
+                    }
+                }
+
+                if (desired > current) {
+                    html += `<div style="color:#3E8635;font-size:11px;margin-top:4px;font-weight:600">Scaling up: ${current} -> ${desired}</div>`;
+                } else if (desired < current) {
+                    html += `<div style="color:#F0AB00;font-size:11px;margin-top:4px;font-weight:600">Scaling down: ${current} -> ${desired}</div>`;
+                }
+            }
+
+            if (vpa) {
+                html += `<div class="scaler-row"><span class="scaler-label">VPA Mode</span><span class="scaler-value">${vpa.update_mode}</span></div>`;
+                if (vpa.recommendations && vpa.recommendations.length > 0) {
+                    const rec = vpa.recommendations[0];
+                    html += `<div class="scaler-row"><span class="scaler-label">Recommended</span><span class="scaler-value">${rec.target_cpu || '?'} CPU, ${rec.target_memory || '?'} mem</span></div>`;
+                    if (rec.lower_cpu) {
+                        html += `<div class="scaler-row"><span class="scaler-label">Range</span><span style="font-size:11px;color:#888">${rec.lower_cpu}-${rec.upper_cpu} CPU, ${rec.lower_memory}-${rec.upper_memory} mem</span></div>`;
+                    }
+                }
+            }
+
+            html += '</div>';
+            return html;
+        }
+
+        function render(data) {
+            const panel = document.getElementById('servicesPanel');
+            const currentPodNames = new Set(data.pods.map(p => p.name));
+
+            // Group pods by service
+            const grouped = {};
+            for (const svc of SERVICE_ORDER) grouped[svc] = [];
+            for (const pod of data.pods) {
+                const svc = SERVICE_ORDER.find(s => pod.app === s || pod.name.startsWith(s));
+                if (svc) grouped[svc].push(pod);
+                else {
+                    if (!grouped['other']) grouped['other'] = [];
+                    grouped['other'].push(pod);
+                }
+            }
+
+            let html = '';
+            for (const [svc, pods] of Object.entries(grouped)) {
+                if (pods.length === 0 && !data.hpas.find(h => h.target?.startsWith(svc)) && !data.vpas.find(v => v.target?.startsWith(svc))) continue;
+
+                const color = SERVICE_COLORS[svc] || '#888';
+                const hpa = data.hpas.find(h => h.target && h.target.startsWith(svc));
+                const vpa = data.vpas.find(v => v.target && v.target.startsWith(svc));
+
+                let badges = '';
+                if (hpa) badges += `<span class="autoscaler-badge badge-hpa">HPA: ${hpa.metrics?.[0]?.name || 'cpu'}</span> `;
+                if (vpa) badges += `<span class="autoscaler-badge badge-vpa">VPA: ${vpa.update_mode}</span>`;
+
+                html += `
+                    <div class="service-group">
+                        <div class="service-header">
+                            <span class="service-name" style="color:${color}">${svc} <span style="font-size:12px;color:#888;font-weight:400">(${pods.length} pod${pods.length !== 1 ? 's' : ''})</span></span>
+                            <div>${badges}</div>
+                        </div>
+                        ${buildScalerInfo(svc, data.hpas, data.vpas)}
+                        <div class="pod-grid">
+                            ${pods.map(p => buildPodTile(p, data.pod_metrics, !previousPodNames.has(p.name) && previousPodNames.size > 0, data.vpas)).join('')}
+                        </div>
+                    </div>`;
+            }
+
+            panel.innerHTML = html || '<div class="no-data">No pods found in namespace</div>';
+
+            // Summary
+            document.getElementById('totalPods').textContent = data.pods.length;
+            document.getElementById('totalHPA').textContent = data.hpas.length;
+            document.getElementById('totalVPA').textContent = data.vpas.length;
+            document.getElementById('runningPods').textContent = data.pods.filter(p => p.phase === 'Running').length;
+            document.getElementById('pendingPods').textContent = data.pods.filter(p => p.phase === 'Pending').length;
+            document.getElementById('nsLabel').textContent = data.namespace;
+            document.getElementById('lastUpdate').textContent = 'Updated: ' + new Date().toLocaleTimeString();
+
+            // Events
+            const eventsEl = document.getElementById('eventsList');
+            if (data.events.length > 0) {
+                eventsEl.innerHTML = data.events.map(e => `
+                    <div class="event-item">
+                        <div><span class="event-obj">${e.involved_object}</span> <span class="event-time">${timeAgo(e.timestamp)}</span></div>
+                        <div class="event-msg">${e.message}</div>
+                    </div>
+                `).join('');
+            } else {
+                eventsEl.innerHTML = '<div class="no-data">No scaling events yet</div>';
+            }
+
+            previousPodNames = currentPodNames;
+        }
+
+        async function poll() {
+            try {
+                const resp = await fetch('/api/cluster-status');
+                if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+                const data = await resp.json();
+                document.getElementById('errorBanner').style.display = 'none';
+                document.getElementById('statusDot').style.background = '#3E8635';
+                render(data);
+            } catch (err) {
+                document.getElementById('errorBanner').style.display = 'block';
+                document.getElementById('statusDot').style.background = '#C9190B';
+                console.error('Poll error:', err);
+            }
+        }
+
+        poll();
+        pollInterval = setInterval(poll, 5000);
+    </script>
+</body>
+</html>

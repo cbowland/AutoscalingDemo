@@ -8,3 +8,4 @@ resources:
 - route.yaml
 - hpa.yaml
 - servicemonitor.yaml
+- rbac.yaml
