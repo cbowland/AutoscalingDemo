@@ -5,3 +5,4 @@ metadata:
 spec:
   updatePolicy:
     updateMode: "Auto"
+    minReplicas: 1

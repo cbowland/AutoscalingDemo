@@ -4,6 +4,7 @@ metadata:
   name: payment-gateway
   labels:
     app: payment-gateway
+    app.kubernetes.io/part-of: shopscale
 spec:
   running: true
   template:

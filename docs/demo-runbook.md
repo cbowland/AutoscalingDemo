@@ -55,7 +55,7 @@ oc patch configmap shopscale-config -n shopscale --type='merge' \
   -p '{"data":{"OTEL_EXPORTER_OTLP_ENDPOINT":"http://new-tempo:4317"}}'
 ```
 
-Observability resources (Prometheus adapter, PrometheusRules, Tempo) are included in the Kustomize base. Logging (LokiStack, ClusterLogForwarder) and COO UIPlugins (distributed tracing, dashboards, logging) are applied separately as cluster-scoped resources.
+Observability resources (PrometheusRules, Tempo) are included in the Kustomize base. Logging (LokiStack, ClusterLogForwarder) and COO UIPlugins (distributed tracing, dashboards, logging) are applied separately as cluster-scoped resources.
 
 ---
 
@@ -127,9 +127,9 @@ The script updates `loadgen-config` ConfigMap with the specified user count and 
 - Terminal shows HPA status updating every 10 seconds
 - Open OpenShift Console → Observe → Dashboards → "ShopScale - Autoscaling Overview"
 - Watch replica counts climb for:
-  - **web-frontend**: CPU-based scaling
-  - **product-catalog**: Custom metric (requests/second) scaling
-  - **order-service**: Memory-based scaling
+  - **web-frontend**: CPU-based scaling (50% target)
+  - **product-catalog**: CPU-based scaling (50% target)
+  - **order-service**: Memory-based scaling (60% target)
 
 ### Adjust Load at Runtime
 
@@ -140,9 +140,14 @@ oc patch configmap loadgen-config -n shopscale --type='merge' \
 oc rollout restart deployment load-generator -n shopscale
 ```
 
+### Stop Load
+
+```bash
+./scripts/04-stop-load.sh
+```
+
 ### Key Points
 - `stabilizationWindowSeconds: 30` makes scale-up fast for demo (not production-recommended)
-- Custom metrics HPA requires prometheus-adapter translating Prometheus metrics to the custom metrics API
 - Memory HPA triggers because order-service allocates 5MB per request
 - Load settings are stored in `loadgen-config` ConfigMap — changes require a rollout restart
 - Show: `oc get hpa -n shopscale -w` in a separate terminal
@@ -170,16 +175,51 @@ curl localhost:8080/health
 exit
 ```
 
-### Show Distributed Trace
-- Open OpenShift Console → Observe → Traces
-- Select the `shopscale` namespace and find a trace for `order-service`
-- Show the trace waterfall: web-frontend → order-service → payment-gateway (VM)
-
 ### Key Points
 - VM exposed via standard Kubernetes Service
 - Pod-to-VM communication uses the same DNS and networking
-- Traces span across pod and VM boundaries
+- OpenTelemetry instrumented — traces span across pod and VM boundaries
 - `virtctl console` and `virtctl ssh` for VM access
+
+### 4a: Distributed Tracing Across the VM Boundary
+
+```bash
+./scripts/06a-vm-tracing.sh
+```
+
+- Sends checkout requests through the full chain: web-frontend → order-service → payment-gateway (VM)
+- Open Observe → Traces and filter by `service.name = payment-gateway`
+- Show the trace waterfall — the `process_payment_legacy` span runs **inside the VM**
+- Highlight that the traceparent header propagated seamlessly across the container-to-VM boundary
+
+### 4b: Simulated VM Failure and Alert Recovery
+
+```bash
+./scripts/06b-vm-failure.sh
+```
+
+- Script stops the payment-gateway VM
+- order-service gracefully degrades (falls back to mock payment success)
+- `PaymentGatewayDown` alert fires after ~1 minute (show in Observe → Alerting)
+- Script restarts the VM and verifies recovery
+- Alert resolves automatically
+
+**Talking Point**: Prometheus alerts work identically for VMs and containers. Graceful degradation means the storefront stays up even when the legacy system is down.
+
+### 4c: Live Migration — Zero Downtime
+
+```bash
+./scripts/06c-vm-migration.sh
+```
+
+- Script starts continuous health checks against the VM (1/second)
+- Triggers a live migration to another worker node
+- Monitors migration progress in real time
+- Reports results: before/after node and **zero failed health checks**
+
+**Talking Point**: Live migration lets you drain nodes for maintenance without affecting VM workloads. The same VM, same IP, same connections — just a different host.
+
+**Prerequisite**: Requires at least 2 worker nodes.
 
 ---
 
@@ -216,24 +256,34 @@ exit
 ./scripts/06-observe.sh
 ```
 
+The script prints console URLs, useful PromQL/LogQL queries, and current cluster status. All of this information is also available in the web UI at `/dashboard/observability`.
+
 ### Show
 
-**Metrics (OpenShift Console → Observe → Dashboards)**:
-- "ShopScale - Autoscaling Overview" dashboard
+**Metrics (OpenShift Console → Observe → Metrics)**:
 - HPA replica counts, VPA recommendations, resource usage
+- Per-service request rates and latency
 
 **Traces (OpenShift Console → Observe → Traces)**:
 - End-to-end request trace through all services including VM
 - Show latency breakdown per service
-- Select `shopscale` namespace to filter traces
+- Filter by `service.name = payment-gateway` to see traces crossing the VM boundary
 
 **Logs (OpenShift Console → Observe → Logs)**:
 - Filter by namespace: `shopscale`
 - Filter by error status: `|= "ERROR"` or `| status="declined"`
 
-**Alerts**:
-- Show PrometheusRule: `oc get prometheusrules -n shopscale`
-- Alert for HPA max replicas reached
+**Alerts (OpenShift Console → Observe → Alerting)**:
+- `HPAMaxReplicasReached` — HPA at capacity ceiling for 2+ minutes
+- `HighErrorRate` — web-frontend >5% error rate for 2+ minutes
+- `PaymentGatewayDown` — payment gateway VM unreachable for 1+ minute
+
+### Web UI
+
+The observability guide is also available as a web page with copyable queries:
+- Dashboard: `/dashboard`
+- Dashboard Guide: `/dashboard/help`
+- Observability Guide: `/dashboard/observability`
 
 ---
 

@@ -6,5 +6,5 @@ spec:
   type: Logging
   logging:
     lokiStack:
-      name: shopscale-logging
-    logsLimit: 500
+      name: logging-loki
+    logsLimit: 50

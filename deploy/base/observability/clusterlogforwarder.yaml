@@ -1,0 +1,29 @@
+apiVersion: observability.openshift.io/v1
+kind: ClusterLogForwarder
+metadata:
+  name: collector
+  namespace: openshift-logging
+spec:
+  serviceAccount:
+    name: collector
+  outputs:
+  - name: default-lokistack
+    type: lokiStack
+    lokiStack:
+      target:
+        name: logging-loki
+        namespace: openshift-logging
+      authentication:
+        token:
+          from: serviceAccount
+  pipelines:
+  - name: default-application
+    inputRefs:
+    - application
+    outputRefs:
+    - default-lokistack
+  - name: default-infrastructure
+    inputRefs:
+    - infrastructure
+    outputRefs:
+    - default-lokistack

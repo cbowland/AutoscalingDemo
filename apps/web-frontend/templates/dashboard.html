@@ -15,6 +15,8 @@
         .header h1 { font-size: 22px; color: white; }
         .header .meta { color: rgba(255,255,255,0.7); font-size: 13px; }
         .header .status-dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: #3E8635; margin-right: 6px; animation: pulse 2s infinite; }
+        .header a.help-link { color: rgba(255,255,255,0.8); text-decoration: none; font-size: 13px; border: 1px solid rgba(255,255,255,0.3); padding: 4px 12px; border-radius: 4px; margin-left: 12px; }
+        .header a.help-link:hover { background: rgba(255,255,255,0.1); }
         @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.4; } }
         .main { display: flex; height: calc(100vh - 56px); }
         .services-panel { flex: 1; overflow-y: auto; padding: 20px; }
@@ -94,6 +96,8 @@
             Namespace: <strong id="nsLabel">shopscale</strong> |
             Polling: <strong>5s</strong> |
             <span id="lastUpdate">--</span>
+            <a class="help-link" href="/dashboard/help">Guide</a>
+            <a class="help-link" href="/dashboard/observability">Observability</a>
         </div>
     </div>
     <div class="error-banner" id="errorBanner">Unable to connect to cluster API. Retrying...</div>
@@ -239,22 +243,23 @@
         }
 
         function buildScalerInfo(service, hpas, vpas) {
-            const hpa = hpas.find(h => h.target && (h.target === service || h.target.startsWith(service)));
+            const matchedHpas = hpas.filter(h => h.target && (h.target === service || h.target.startsWith(service)));
             const vpa = vpas.find(v => v.target && (v.target === service || v.target.startsWith(service)));
-            if (!hpa && !vpa) return '';
+            if (matchedHpas.length === 0 && !vpa) return '';
 
             let html = '<div class="scaler-info">';
 
-            if (hpa) {
+            for (const hpa of matchedHpas) {
                 const current = hpa.current_replicas || 0;
                 const desired = hpa.desired_replicas || 0;
                 const max = hpa.max_replicas || 1;
                 const min = hpa.min_replicas || 1;
                 const pct = ((current - min) / (max - min)) * 100 || 0;
+                const suffix = hpa.target !== service ? ` (${hpa.target.replace(service + '-', '')})` : '';
 
                 html += `
                     <div class="scaler-row">
-                        <span class="scaler-label">Replicas:</span>
+                        <span class="scaler-label">Replicas${suffix}:</span>
                         <span class="scaler-value" style="min-width:30px"> ${current}</span>
                         <div class="replica-bar"><div class="replica-bar-fill" style="width:${pct}%"></div></div>
                         <span class="scaler-label">${min}-${max}</span>

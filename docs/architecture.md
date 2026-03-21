@@ -18,8 +18,8 @@
               │               │               │
     ┌─────────▼──────┐ ┌─────▼──────┐ ┌──────▼─────────┐
     │ product-catalog│ │cart-service │ │ order-service  │
-    │ HPA: custom    │ │ VPA: Off→  │ │ HPA: memory    │
-    │ metric (RPS)   │ │    Auto    │ │ 60% threshold  │
+    │ HPA: CPU 50%   │ │ VPA: Off→  │ │ HPA: memory    │
+    │ 1-8 replicas   │ │    Auto    │ │ 60% threshold  │
     └────────────────┘ └────────────┘ └──────┬─────────┘
                                              │
                                     ┌────────▼─────────┐
@@ -36,11 +36,10 @@
 - Scales 1-5 replicas
 - Fast stabilization (30s up, 60s down) for demo visibility
 
-### HPA - Custom Metric (product-catalog)
-- Exposes `product_catalog_requests_total` Prometheus counter
-- prometheus-adapter converts to `http_requests_per_second` via custom metrics API
-- Scales when rate exceeds 10 req/s per pod
+### HPA - CPU (product-catalog)
+- Standard CPU utilization target (50%)
 - Scales 1-8 replicas
+- Fast stabilization (30s up, 60s down) for demo visibility
 
 ### HPA - Memory (order-service)
 - Each request allocates a 5MB buffer held for 2 seconds
@@ -56,16 +55,25 @@
 
 The payment-gateway runs as a KubeVirt VirtualMachine:
 - Fedora 39 container disk
-- cloud-init bootstraps Python, Flask app, and systemd service
+- cloud-init bootstraps Python, Flask app, OpenTelemetry tracing, and systemd service
 - Exposed via standard Kubernetes Service (masquerade networking)
 - Accessible from pods just like any other service
+- Fully instrumented with OpenTelemetry — traces propagate across the container-to-VM boundary
+
+### VM Demo Scenarios
+
+1. **Distributed Tracing** (`06a-vm-tracing.sh`) — Sends checkout requests and shows traces flowing from web-frontend → order-service → payment-gateway (VM). The `process_payment_legacy` span runs inside the VM with payment status attributes.
+
+2. **Simulated Failure** (`06b-vm-failure.sh`) — Stops the VM to trigger the `PaymentGatewayDown` alert, demonstrates order-service graceful degradation (mock payment fallback), then restarts the VM and shows alert recovery.
+
+3. **Live Migration** (`06c-vm-migration.sh`) — Triggers a live migration of the VM to another node while running continuous health checks. Proves zero-downtime migration — the VM moves between nodes without dropping a single request.
 
 ## Observability Stack
 
 - **Metrics**: User workload monitoring → Prometheus → ServiceMonitors → OpenShift Console (COO Dashboards UIPlugin)
 - **Traces**: OpenTelemetry SDK → OTLP → Tempo → OpenShift Console (COO Distributed Tracing UIPlugin)
 - **Logs**: Structured JSON → Loki via ClusterLogForwarder → OpenShift Console (COO Logging UIPlugin)
-- **Alerts**: PrometheusRules for HPA max replicas, VPA drift, error rates
+- **Alerts**: PrometheusRules for HPA max replicas, high error rates, payment gateway down
 
 ## A/B Testing
 

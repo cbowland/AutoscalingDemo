@@ -1,0 +1,364 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ShopScale - Observability Guide</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { font-family: 'Red Hat Display', 'Segoe UI', Arial, sans-serif; background: #151515; color: #e0e0e0; line-height: 1.6; }
+        .header {
+            background: linear-gradient(135deg, #0066CC 0%, #004080 100%);
+            padding: 16px 24px;
+            display: flex; justify-content: space-between; align-items: center;
+        }
+        .header h1 { font-size: 22px; color: white; }
+        .header-links { display: flex; gap: 8px; }
+        .header a { color: rgba(255,255,255,0.8); text-decoration: none; font-size: 13px; border: 1px solid rgba(255,255,255,0.3); padding: 4px 12px; border-radius: 4px; }
+        .header a:hover { background: rgba(255,255,255,0.1); }
+        .content { max-width: 960px; margin: 0 auto; padding: 32px 24px; }
+        h2 { color: #73BCF7; font-size: 20px; margin: 32px 0 12px 0; padding-bottom: 6px; border-bottom: 2px solid #333; }
+        h2:first-of-type { margin-top: 0; }
+        h3 { color: #e0e0e0; font-size: 16px; margin: 20px 0 8px 0; }
+        p { margin-bottom: 12px; color: #ccc; }
+        .section { background: #1e1e1e; border-radius: 8px; padding: 20px; margin-bottom: 20px; }
+
+        .pillar-grid { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 16px; margin-bottom: 20px; }
+        .pillar { background: #1e1e1e; border: 1px solid #333; border-radius: 8px; padding: 20px; }
+        .pillar h3 { margin-top: 0; }
+        .pillar-icon { font-size: 28px; margin-bottom: 8px; }
+        .pillar-accent { color: #73BCF7; font-weight: 600; }
+
+        table { width: 100%; border-collapse: collapse; margin: 12px 0; }
+        th { text-align: left; color: #888; font-size: 12px; text-transform: uppercase; padding: 8px; border-bottom: 1px solid #333; }
+        td { padding: 8px; border-bottom: 1px solid #252525; font-size: 13px; }
+
+        .query-block { background: #1a1a1a; border: 1px solid #333; border-radius: 6px; padding: 14px 16px; margin: 8px 0; font-family: 'Red Hat Mono', monospace; font-size: 13px; color: #e0e0e0; overflow-x: auto; position: relative; }
+        .query-label { font-size: 12px; color: #888; margin-bottom: 4px; font-family: 'Red Hat Display', sans-serif; }
+        .query-text { white-space: pre-wrap; word-break: break-all; }
+        .copy-btn {
+            position: absolute; top: 8px; right: 8px;
+            background: #333; border: 1px solid #555; color: #ccc;
+            padding: 2px 8px; border-radius: 3px; font-size: 11px; cursor: pointer;
+            font-family: 'Red Hat Display', sans-serif;
+        }
+        .copy-btn:hover { background: #444; }
+
+        .nav-path { color: #73BCF7; font-family: 'Red Hat Mono', monospace; font-size: 13px; }
+
+        .callout { border-left: 3px solid #0066CC; padding: 12px 16px; background: rgba(0,102,204,0.1); border-radius: 0 6px 6px 0; margin: 12px 0; }
+        .callout-warn { border-left-color: #F0AB00; background: rgba(240,171,0,0.1); }
+
+        code { background: #252525; padding: 2px 6px; border-radius: 3px; font-family: 'Red Hat Mono', monospace; font-size: 12px; color: #73BCF7; }
+
+        .link-list { list-style: none; padding: 0; }
+        .link-list li { margin: 8px 0; }
+        .link-list a { color: #73BCF7; text-decoration: none; }
+        .link-list a:hover { text-decoration: underline; }
+
+        @media (max-width: 768px) {
+            .pillar-grid { grid-template-columns: 1fr; }
+        }
+    </style>
+</head>
+<body>
+    <div class="header">
+        <h1>Observability Guide</h1>
+        <div class="header-links">
+            <a href="/dashboard">Dashboard</a>
+            <a href="/dashboard/help">Dashboard Guide</a>
+        </div>
+    </div>
+
+    <div class="content">
+        <h2>Three Pillars of Observability</h2>
+        <div class="pillar-grid">
+            <div class="pillar">
+                <div class="pillar-icon">📊</div>
+                <h3><span class="pillar-accent">Metrics</span></h3>
+                <p>Prometheus with User Workload Monitoring. ServiceMonitors scrape application metrics. PrometheusRules generate alerts on scaling events.</p>
+                <p style="color:#888; font-size:12px;">OpenShift Console > Observe > Metrics</p>
+            </div>
+            <div class="pillar">
+                <div class="pillar-icon">🔗</div>
+                <h3><span class="pillar-accent">Traces</span></h3>
+                <p>OpenTelemetry + Tempo. Distributed traces across all services, including the container-to-VM boundary with the payment gateway.</p>
+                <p style="color:#888; font-size:12px;">OpenShift Console > Observe > Traces</p>
+            </div>
+            <div class="pillar">
+                <div class="pillar-icon">📝</div>
+                <h3><span class="pillar-accent">Logs</span></h3>
+                <p>Loki via ClusterLogForwarder. Structured JSON logs from all services, queryable with LogQL.</p>
+                <p style="color:#888; font-size:12px;">OpenShift Console > Observe > Logs</p>
+            </div>
+        </div>
+
+        <h2>OpenShift Console Navigation</h2>
+        <div class="section">
+            <p>All observability views are accessed through the Cluster Observability Operator (COO) UI plugins in the OpenShift Console.</p>
+            <table>
+                <tr><th>View</th><th>Navigation Path</th></tr>
+                <tr>
+                    <td>Distributed Tracing</td>
+                    <td><span class="nav-path">Observe > Traces</span></td>
+                </tr>
+                <tr>
+                    <td>Dashboards</td>
+                    <td><span class="nav-path">Observe > Dashboards</span></td>
+                </tr>
+                <tr>
+                    <td>Logs</td>
+                    <td><span class="nav-path">Observe > Logs</span></td>
+                </tr>
+                <tr>
+                    <td>Metrics Explorer</td>
+                    <td><span class="nav-path">Observe > Metrics</span></td>
+                </tr>
+                <tr>
+                    <td>Alerting Rules</td>
+                    <td><span class="nav-path">Observe > Alerting</span></td>
+                </tr>
+            </table>
+            <div class="callout" style="margin-top:16px;">
+                <strong>Prerequisite:</strong> The Cluster Observability Operator must be installed for the Traces, Dashboards, and Logs views to appear. Check UIPlugin status with: <code>oc get uiplugins</code>
+            </div>
+        </div>
+
+        <h2>PromQL Queries — Metrics</h2>
+        <div class="section">
+            <p>Paste these queries into the OpenShift Console metrics explorer (<span class="nav-path">Observe > Metrics</span>) to monitor ShopScale services.</p>
+
+            <h3>Autoscaling Status</h3>
+            <div class="query-block">
+                <button class="copy-btn" onclick="copyQuery(this)">Copy</button>
+                <div class="query-label">HPA Current Replicas</div>
+                <div class="query-text">kube_horizontalpodautoscaler_status_current_replicas{namespace="shopscale"}</div>
+            </div>
+
+            <div class="callout callout-warn">
+                <strong>VPA Recommendations:</strong> kube-state-metrics may not expose VPA metrics. Use the CLI instead:<br>
+                <code>oc get vpa -n shopscale -o yaml</code>
+            </div>
+
+            <h3>Request Rates (per service)</h3>
+            <div class="query-block">
+                <button class="copy-btn" onclick="copyQuery(this)">Copy</button>
+                <div class="query-label">Web Frontend — Requests per Second</div>
+                <div class="query-text">rate(web_frontend_requests_total{namespace="shopscale"}[1m])</div>
+            </div>
+            <div class="query-block">
+                <button class="copy-btn" onclick="copyQuery(this)">Copy</button>
+                <div class="query-label">Product Catalog — Requests per Second</div>
+                <div class="query-text">rate(product_catalog_requests_total{namespace="shopscale"}[1m])</div>
+            </div>
+            <div class="query-block">
+                <button class="copy-btn" onclick="copyQuery(this)">Copy</button>
+                <div class="query-label">Cart Service — Requests per Second</div>
+                <div class="query-text">rate(cart_requests_total{namespace="shopscale"}[1m])</div>
+            </div>
+            <div class="query-block">
+                <button class="copy-btn" onclick="copyQuery(this)">Copy</button>
+                <div class="query-label">Order Service — Orders per Second</div>
+                <div class="query-text">rate(order_service_orders_total{namespace="shopscale"}[1m])</div>
+            </div>
+
+            <h3>Resource Utilization</h3>
+            <div class="query-block">
+                <button class="copy-btn" onclick="copyQuery(this)">Copy</button>
+                <div class="query-label">Memory Usage (all containers)</div>
+                <div class="query-text">container_memory_working_set_bytes{namespace="shopscale",container!=""}</div>
+            </div>
+            <div class="query-block">
+                <button class="copy-btn" onclick="copyQuery(this)">Copy</button>
+                <div class="query-label">CPU Usage (all containers)</div>
+                <div class="query-text">rate(container_cpu_usage_seconds_total{namespace="shopscale",container!=""}[5m])</div>
+            </div>
+
+            <h3>Latency</h3>
+            <div class="query-block">
+                <button class="copy-btn" onclick="copyQuery(this)">Copy</button>
+                <div class="query-label">Web Frontend — p99 Latency</div>
+                <div class="query-text">histogram_quantile(0.99, rate(web_frontend_request_duration_seconds_bucket{namespace="shopscale"}[5m]))</div>
+            </div>
+            <div class="query-block">
+                <button class="copy-btn" onclick="copyQuery(this)">Copy</button>
+                <div class="query-label">Product Catalog — p99 Latency</div>
+                <div class="query-text">histogram_quantile(0.99, rate(product_catalog_request_duration_seconds_bucket{namespace="shopscale"}[5m]))</div>
+            </div>
+        </div>
+
+        <h2>LogQL Queries — Logs</h2>
+        <div class="section">
+            <p>Use these queries in the OpenShift Console logs view (<span class="nav-path">Observe > Logs</span>) powered by Loki.</p>
+
+            <div class="query-block">
+                <button class="copy-btn" onclick="copyQuery(this)">Copy</button>
+                <div class="query-label">All ShopScale Logs</div>
+                <div class="query-text">{kubernetes_namespace_name="shopscale"}</div>
+            </div>
+            <div class="query-block">
+                <button class="copy-btn" onclick="copyQuery(this)">Copy</button>
+                <div class="query-label">Errors Only</div>
+                <div class="query-text">{kubernetes_namespace_name="shopscale"} |= "ERROR"</div>
+            </div>
+            <div class="query-block">
+                <button class="copy-btn" onclick="copyQuery(this)">Copy</button>
+                <div class="query-label">Order Service Logs</div>
+                <div class="query-text">{kubernetes_namespace_name="shopscale", kubernetes_container_name="order-service"}</div>
+            </div>
+            <div class="query-block">
+                <button class="copy-btn" onclick="copyQuery(this)">Copy</button>
+                <div class="query-label">Payment Failures</div>
+                <div class="query-text">{kubernetes_namespace_name="shopscale"} | json | status="declined"</div>
+            </div>
+        </div>
+
+        <h2>VM Observability Scenarios</h2>
+        <div class="section">
+            <p>The payment-gateway KubeVirt VM is fully instrumented with OpenTelemetry, enabling three demo scenarios that showcase unified observability across containers and VMs.</p>
+
+            <h3>Distributed Tracing Across the VM Boundary</h3>
+            <p>Checkout requests generate traces that flow through three services: <strong>web-frontend</strong> (container) → <strong>order-service</strong> (container) → <strong>payment-gateway</strong> (VM). The <code>process_payment_legacy</code> span runs inside the VM and includes <code>payment.order_id</code> and <code>payment.status</code> attributes.</p>
+            <div class="callout">
+                <strong>How to view:</strong> Navigate to <span class="nav-path">Observe > Traces</span> and filter by <code>service.name = payment-gateway</code>. Look for traces with 3+ spans to see the full cross-boundary flow.
+            </div>
+            <div class="query-block">
+                <button class="copy-btn" onclick="copyQuery(this)">Copy</button>
+                <div class="query-label">Run the tracing demo</div>
+                <div class="query-text">./scripts/06a-vm-tracing.sh</div>
+            </div>
+
+            <h3>Simulated VM Failure and Alert Recovery</h3>
+            <p>Stopping the payment-gateway VM triggers the <code>PaymentGatewayDown</code> alert after ~1 minute. The order-service gracefully degrades by falling back to mock payment success. Restarting the VM clears the alert automatically.</p>
+            <div class="callout callout-warn">
+                <strong>Alerts to watch:</strong> <code>PaymentGatewayDown</code> (fires when VM stops) and potentially <code>HighErrorRate</code> if error responses propagate to the frontend.
+            </div>
+            <div class="query-block">
+                <button class="copy-btn" onclick="copyQuery(this)">Copy</button>
+                <div class="query-label">Run the failure demo</div>
+                <div class="query-text">./scripts/06b-vm-failure.sh</div>
+            </div>
+
+            <h3>Live Migration — Zero Downtime</h3>
+            <p>Triggers a live migration of the VM to another worker node while running continuous health checks (1/second). The VM moves between nodes without dropping a single request, proving zero-downtime maintenance capability.</p>
+            <div class="callout">
+                <strong>Prerequisite:</strong> Requires at least 2 worker nodes in the cluster.
+            </div>
+            <div class="query-block">
+                <button class="copy-btn" onclick="copyQuery(this)">Copy</button>
+                <div class="query-label">Run the live migration demo</div>
+                <div class="query-text">./scripts/06c-vm-migration.sh</div>
+            </div>
+        </div>
+
+        <h2>Alerting Rules</h2>
+        <div class="section">
+            <p>ShopScale includes PrometheusRules that fire alerts on key autoscaling and reliability events.</p>
+            <table>
+                <tr><th>Alert</th><th>Condition</th><th>Severity</th></tr>
+                <tr>
+                    <td><code>HPAMaxReplicasReached</code></td>
+                    <td>HPA has been at max replicas for 2+ minutes</td>
+                    <td style="color:#F0AB00;">warning</td>
+                </tr>
+                <tr>
+                    <td><code>HighErrorRate</code></td>
+                    <td>Web frontend &gt;5% error rate for 2+ minutes</td>
+                    <td style="color:#C9190B;">critical</td>
+                </tr>
+                <tr>
+                    <td><code>PaymentGatewayDown</code></td>
+                    <td>Payment gateway VM not responding for 1+ minute</td>
+                    <td style="color:#C9190B;">critical</td>
+                </tr>
+            </table>
+            <p style="margin-top:12px; color:#888;">View active alerts in <span class="nav-path">Observe > Alerting</span> in the OpenShift Console.</p>
+        </div>
+
+        <h2>CLI Quick Reference</h2>
+        <div class="section">
+            <p>Useful <code>oc</code> commands for checking observability state from the terminal.</p>
+
+            <div class="query-block">
+                <button class="copy-btn" onclick="copyQuery(this)">Copy</button>
+                <div class="query-label">Check UIPlugin Status</div>
+                <div class="query-text">oc get uiplugins</div>
+            </div>
+            <div class="query-block">
+                <button class="copy-btn" onclick="copyQuery(this)">Copy</button>
+                <div class="query-label">Pod Status</div>
+                <div class="query-text">oc get pods -n shopscale -o wide</div>
+            </div>
+            <div class="query-block">
+                <button class="copy-btn" onclick="copyQuery(this)">Copy</button>
+                <div class="query-label">HPA Status</div>
+                <div class="query-text">oc get hpa -n shopscale</div>
+            </div>
+            <div class="query-block">
+                <button class="copy-btn" onclick="copyQuery(this)">Copy</button>
+                <div class="query-label">VPA Recommendations</div>
+                <div class="query-text">oc get vpa -n shopscale -o custom-columns='NAME:.metadata.name,MODE:.spec.updatePolicy.updateMode,CPU-TARGET:.status.recommendation.containerRecommendations[0].target.cpu,MEM-TARGET:.status.recommendation.containerRecommendations[0].target.memory'</div>
+            </div>
+            <div class="query-block">
+                <button class="copy-btn" onclick="copyQuery(this)">Copy</button>
+                <div class="query-label">Virtual Machine Instances</div>
+                <div class="query-text">oc get vmi -n shopscale</div>
+            </div>
+        </div>
+
+        <h2>Application Metric Names</h2>
+        <div class="section">
+            <p>Each ShopScale service exposes Prometheus metrics on <code>/metrics</code> (port 8080), scraped by ServiceMonitors.</p>
+            <table>
+                <tr><th>Service</th><th>Request Counter</th><th>Duration Histogram</th></tr>
+                <tr>
+                    <td>web-frontend</td>
+                    <td><code>web_frontend_requests_total</code></td>
+                    <td><code>web_frontend_request_duration_seconds</code></td>
+                </tr>
+                <tr>
+                    <td>product-catalog</td>
+                    <td><code>product_catalog_requests_total</code></td>
+                    <td><code>product_catalog_request_duration_seconds</code></td>
+                </tr>
+                <tr>
+                    <td>cart-service</td>
+                    <td><code>cart_requests_total</code></td>
+                    <td><code>cart_request_duration_seconds</code></td>
+                </tr>
+                <tr>
+                    <td>order-service</td>
+                    <td><code>order_service_orders_total</code></td>
+                    <td><code>order_service_order_duration_seconds</code></td>
+                </tr>
+                <tr>
+                    <td>payment-gateway</td>
+                    <td><code>payment_requests_total</code></td>
+                    <td><code>payment_processing_seconds</code></td>
+                </tr>
+            </table>
+        </div>
+
+        <h2>OpenShift Documentation</h2>
+        <div class="section">
+            <ul class="link-list">
+                <li><a href="https://docs.redhat.com/en/documentation/openshift_container_platform/4.17/html/monitoring/managing-metrics" target="_blank">Managing Metrics in OpenShift</a></li>
+                <li><a href="https://docs.redhat.com/en/documentation/openshift_container_platform/4.17/html/monitoring/managing-alerts" target="_blank">Managing Alerts</a></li>
+                <li><a href="https://docs.redhat.com/en/documentation/openshift_container_platform/4.17/html/logging/index" target="_blank">Logging with Loki</a></li>
+                <li><a href="https://docs.redhat.com/en/documentation/openshift_container_platform/4.17/html/distributed_tracing/index" target="_blank">Distributed Tracing with Tempo</a></li>
+                <li><a href="https://docs.redhat.com/en/documentation/openshift_container_platform/4.17/html/monitoring/enabling-monitoring-for-user-defined-projects" target="_blank">Enabling User Workload Monitoring</a></li>
+            </ul>
+        </div>
+    </div>
+
+    <script>
+        function copyQuery(btn) {
+            const text = btn.parentElement.querySelector('.query-text').textContent;
+            navigator.clipboard.writeText(text).then(() => {
+                btn.textContent = 'Copied!';
+                setTimeout(() => { btn.textContent = 'Copy'; }, 1500);
+            });
+        }
+    </script>
+</body>
+</html>

@@ -4,6 +4,7 @@ metadata:
   name: cart-service
   labels:
     app: cart-service
+    app.kubernetes.io/part-of: shopscale
 spec:
   replicas: 1
   selector:

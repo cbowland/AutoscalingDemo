@@ -4,6 +4,9 @@ metadata:
   name: order-service
   labels:
     app: order-service
+    app.kubernetes.io/part-of: shopscale
+  annotations:
+    app.openshift.io/connects-to: '[{"apiVersion":"kubevirt.io/v1","kind":"VirtualMachine","name":"payment-gateway"},{"apiVersion":"apps/v1","kind":"Deployment","name":"cart-service"}]'
 spec:
   replicas: 1
   selector:

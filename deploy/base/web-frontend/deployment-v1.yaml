@@ -5,6 +5,9 @@ metadata:
   labels:
     app: web-frontend
     version: v1
+    app.kubernetes.io/part-of: shopscale
+  annotations:
+    app.openshift.io/connects-to: '[{"apiVersion":"apps/v1","kind":"Deployment","name":"product-catalog"},{"apiVersion":"apps/v1","kind":"Deployment","name":"cart-service"},{"apiVersion":"apps/v1","kind":"Deployment","name":"order-service"}]'
 spec:
   replicas: 1
   selector:

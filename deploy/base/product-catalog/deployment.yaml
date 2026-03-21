@@ -4,6 +4,7 @@ metadata:
   name: product-catalog
   labels:
     app: product-catalog
+    app.kubernetes.io/part-of: shopscale
 spec:
   replicas: 1
   selector:

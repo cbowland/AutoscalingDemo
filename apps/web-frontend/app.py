@@ -113,6 +113,14 @@ def checkout():
 def dashboard():
     return render_template('dashboard.html', version=VERSION)
 
+@app.route('/dashboard/help')
+def dashboard_help():
+    return render_template('dashboard-help.html')
+
+@app.route('/dashboard/observability')
+def observability_guide():
+    return render_template('observability-guide.html')
+
 
 @app.route('/api/cluster-status')
 def cluster_status():

@@ -8,7 +8,10 @@ spec:
       backend: memory
       size: 1Gi
   jaegerui:
-    enabled: false
+    enabled: true
+    route:
+      enabled: true
+      termination: edge
   multitenancy:
     enabled: true
     mode: openshift
