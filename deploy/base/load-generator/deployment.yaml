@@ -4,7 +4,6 @@ metadata:
   name: load-generator
   labels:
     app: load-generator
-    app.kubernetes.io/part-of: shopscale
   annotations:
     app.openshift.io/connects-to: '[{"apiVersion":"apps/v1","kind":"Deployment","name":"web-frontend-v1"},{"apiVersion":"apps/v1","kind":"Deployment","name":"web-frontend-v2"}]'
 spec:
