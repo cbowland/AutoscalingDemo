@@ -56,10 +56,13 @@ oc create serviceaccount collector -n openshift-logging 2>/dev/null || true
 
 oc adm policy add-cluster-role-to-user collect-application-logs \
     -z collector -n openshift-logging 2>/dev/null || true
-oc adm policy add-cluster-role-to-user collect-infrastructure-logs \
-    -z collector -n openshift-logging 2>/dev/null || true
 
-success "Collector RBAC configured"
+success "Collector CLO RBAC configured"
+
+# Grant Loki gateway OPA authorization (loki.grafana.com API group)
+info "Creating Loki gateway RBAC for collector..."
+oc apply -f "${PROJECT_ROOT}/deploy/base/observability/collector-loki-rbac.yaml"
+success "Loki gateway RBAC configured"
 
 # --------------------------------------------------------------------------
 # 5. Create ClusterLogForwarder

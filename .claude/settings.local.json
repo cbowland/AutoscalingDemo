@@ -24,7 +24,12 @@
       "Bash(oc explain:*)",
       "Bash(python3 -m json.tool)",
       "Bash(oc apply:*)",
-      "Bash(oc rollout:*)"
+      "Bash(oc rollout:*)",
+      "Bash(oc logs:*)",
+      "Bash(oc adm:*)",
+      "Bash(oc exec:*)",
+      "Bash(oc auth:*)",
+      "Bash(oc delete:*)"
     ]
   }
 }
