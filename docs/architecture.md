@@ -71,9 +71,26 @@ The payment-gateway runs as a KubeVirt VirtualMachine:
 ## Observability Stack
 
 - **Metrics**: User workload monitoring → Prometheus → ServiceMonitors → OpenShift Console (COO Dashboards UIPlugin)
-- **Traces**: OpenTelemetry SDK → OTLP → Tempo → OpenShift Console (COO Distributed Tracing UIPlugin)
-- **Logs**: Structured JSON → Loki via ClusterLogForwarder → OpenShift Console (COO Logging UIPlugin)
+- **Traces**: OpenTelemetry SDK → OTLP → Tempo (TempoMonolithic) → OpenShift Console (COO Distributed Tracing UIPlugin)
+- **Logs**: Structured JSON → ClusterLogForwarder (collector) → LokiStack (1x.extra-small, MinIO S3 backend) → OpenShift Console (COO Logging UIPlugin)
 - **Alerts**: PrometheusRules for HPA max replicas, high error rates, payment gateway down
+
+### Logging Architecture
+
+```
+Application Pods (shopscale namespace)
+    |  (stdout/stderr)
+    v
+ClusterLogForwarder "collector" (openshift-logging)
+    |  (application + infrastructure pipelines)
+    v
+LokiStack "logging-loki" (openshift-logging)
+    |  (S3 storage via MinIO)
+    v
+OpenShift Console (Observe > Logs)
+```
+
+The logging stack is deployed separately from the application via `scripts/00-setup-logging.sh`. MinIO provides the S3 backend and is deployed by `scripts/00-install-operators.sh`.
 
 ## A/B Testing
 

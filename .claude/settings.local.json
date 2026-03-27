@@ -18,7 +18,13 @@
       "Bash(git add:*)",
       "Bash(git commit:*)",
       "Bash(make help:*)",
-      "Bash(chmod:*)"
+      "Bash(chmod:*)",
+      "WebFetch(domain:cdn.jsdelivr.net)",
+      "Bash(oc get:*)",
+      "Bash(oc explain:*)",
+      "Bash(python3 -m json.tool)",
+      "Bash(oc apply:*)",
+      "Bash(oc rollout:*)"
     ]
   }
 }

@@ -168,6 +168,45 @@ As load increases, **order-service** (which calls payment-gateway) scales out vi
 
 ---
 
+## Logging with LokiStack
+
+The demo uses LokiStack for log aggregation, deployed in the `openshift-logging` namespace with MinIO as the S3 backend.
+
+### Setup
+
+```bash
+# Operators are installed by 00-install-operators.sh (Loki Operator + OpenShift Logging)
+# Logging stack is deployed separately:
+./scripts/00-setup-logging.sh
+```
+
+This script creates:
+- **LokiStack** (`logging-loki`) — `1x.extra-small` size with Ceph RBD storage
+- **ClusterLogForwarder** (`collector`) — Routes application and infrastructure logs to the LokiStack
+- **Collector ServiceAccount + RBAC** — Grants the collector permission to read logs
+- **Logging UIPlugin** — Enables the Logs tab in the OpenShift Console
+
+### Viewing Logs
+
+In the OpenShift Console: **Observe > Logs**
+
+Filter ShopScale logs:
+```
+{ kubernetes_namespace_name="shopscale" }
+```
+
+Filter by service:
+```
+{ kubernetes_namespace_name="shopscale", kubernetes_container_name="order-service" }
+```
+
+Filter errors:
+```
+{ kubernetes_namespace_name="shopscale" } |= "ERROR"
+```
+
+---
+
 ## OpenShift Documentation
 
 - [Horizontal Pod Autoscaler (HPA)](https://docs.redhat.com/en/documentation/openshift_container_platform/4.17/html/nodes/nodes-pods-autoscaling)
@@ -177,3 +216,5 @@ As load increases, **order-service** (which calls payment-gateway) scales out vi
 - [OpenShift Virtualization](https://docs.redhat.com/en/documentation/openshift_container_platform/4.17/html/virtualization/index)
 - [Live Migration](https://docs.redhat.com/en/documentation/openshift_container_platform/4.17/html/virtualization/live-migration)
 - [Distributed Tracing](https://docs.redhat.com/en/documentation/openshift_container_platform/4.17/html/distributed_tracing/index)
+- [OpenShift Logging](https://docs.redhat.com/en/documentation/openshift_container_platform/4.17/html/logging/index)
+- [LokiStack Configuration](https://docs.redhat.com/en/documentation/openshift_container_platform/4.17/html/logging/logging-6-2#log-storage-cr-lokistack)

@@ -13,7 +13,7 @@ OpenShift Route (A/B: 80% v1 / 20% v2)
     v
 web-frontend (v1 or v2)  ──HPA (CPU)
     |
-    +──> product-catalog   ──HPA (custom Prometheus metric: req/sec)
+    +──> product-catalog   ──HPA (CPU)
     +──> cart-service       ──VPA (Off → Auto)
     +──> order-service      ──HPA (memory)
               |
@@ -23,10 +23,10 @@ web-frontend (v1 or v2)  ──HPA (CPU)
 | Component | Runtime | Autoscaling | Key Demo Point |
 |---|---|---|---|
 | `web-frontend` (v1 + v2) | Pod | HPA (CPU) | A/B traffic split via Route weights |
-| `product-catalog` | Pod | HPA (custom metric) | Prometheus-adapter custom metrics API |
+| `product-catalog` | Pod | HPA (CPU) | CPU-based scaling, 1-8 replicas |
 | `cart-service` | Pod | VPA | Undersized → VPA recommends → Auto mode applies |
 | `order-service` | Pod | HPA (memory) | Allocates memory buffers per request |
-| `payment-gateway` | KubeVirt VM | None | Legacy system on Fedora, accessed via K8s Service |
+| `payment-gateway` | KubeVirt VM | None | Legacy VM with OTel tracing, live migration, failure simulation |
 | `load-generator` | Pod | None | Locust-based traffic simulation |
 
 ## Prerequisites
@@ -50,6 +50,12 @@ Install all operators and enable user workload monitoring with a single command:
 
 ```bash
 make operators
+```
+
+Then set up the logging stack (LokiStack + ClusterLogForwarder):
+
+```bash
+./scripts/00-setup-logging.sh
 ```
 
 Then verify: `make prereqs`
@@ -95,8 +101,8 @@ make help
 
 1. **The Undersized Deployment** (5 min) — Everything works at low traffic, but resource requests are guesses
 2. **VPA Tells the Truth** (5 min) — VPA recommends right-sized resources, switch to Auto mode
-3. **Traffic Surge — HPA to the Rescue** (7 min) — Three HPAs scale using CPU, custom metrics, and memory
-4. **The Legacy VM** (5 min) — Pod-to-VM communication via standard K8s Service, distributed traces
+3. **Traffic Surge — HPA to the Rescue** (7 min) — Three HPAs scale using CPU and memory
+4. **The Legacy VM** (5 min) — Distributed tracing, simulated failure, live migration
 5. **A/B Testing at the Platform Layer** (5 min) — Route weight shifting with one command
 6. **Full Observability** (5 min) — Metrics, traces, and logs all correlated
 
@@ -108,7 +114,7 @@ See [docs/demo-runbook.md](docs/demo-runbook.md) for the full step-by-step walkt
 AutoscalingDemo/
 ├── apps/                    # Application source code
 │   ├── web-frontend/        # Flask + HTML templates (v1 blue, v2 green)
-│   ├── product-catalog/     # Flask, custom Prometheus counter
+│   ├── product-catalog/     # Flask, CPU-heavy product listing
 │   ├── cart-service/        # Flask, CPU-heavy serialization (VPA target)
 │   ├── order-service/       # Flask, memory allocation (memory HPA target)
 │   ├── payment-gateway/     # Flask app + cloud-init (runs in VM)
@@ -118,7 +124,7 @@ AutoscalingDemo/
 │   │   ├── config/              # Env files for configMapGenerator
 │   │   │   ├── shared.env       # OTLP endpoint, service URLs
 │   │   │   └── loadgen.env      # Load generator defaults
-│   │   └── observability/       # Prometheus, Tempo (in-namespace)
+│   │   └── observability/       # PrometheusRules, Tempo, LokiStack, ClusterLogForwarder
 │   └── overlays/
 │       ├── stages/              # Demo phase configs
 │       │   ├── demo-start/      # Undersized, VPA=Off, HPA=disabled
@@ -128,7 +134,7 @@ AutoscalingDemo/
 │               ├── kustomization.yaml  # Stage, namespace, images
 │               └── cluster.env         # Script-level settings
 ├── observability/               # Reference copies + cluster-scoped
-│   ├── prometheus/              # Adapter config, PrometheusRules
+│   ├── prometheus/              # PrometheusRules
 │   ├── console-plugins/         # COO UIPlugins (tracing, dashboards, logging)
 │   ├── dashboards/              # Grafana JSON dashboards
 │   ├── tracing/                 # TempoMonolithic CR
@@ -182,7 +188,7 @@ images:
   newName: quay.io/myorg/web-frontend
 ```
 
-**Observability** — Prometheus adapter config, PrometheusRules, and Tempo are part of the Kustomize base. Logging resources (LokiStack, ClusterLogForwarder) and Cluster Observability Operator UIPlugins (distributed tracing, dashboards, logging) are applied separately since they are cluster-scoped.
+**Observability** — PrometheusRules and Tempo are part of the Kustomize base. LokiStack and ClusterLogForwarder are deployed via `scripts/00-setup-logging.sh` into the `openshift-logging` namespace. COO UIPlugins (distributed tracing, dashboards, logging) are applied by `scripts/02-deploy-base.sh` from `observability/console-plugins/`.
 
 ### Local Development (.env files)
 
@@ -215,4 +221,4 @@ See each service's `.env.example` for defaults. `.env` files are gitignored.
 - **Service URLs / OTLP endpoint**: Edit `deploy/base/config/shared.env`
 - **Dry run**: `make render CLUSTER=my-cluster` to see rendered YAML without applying
 
-> **Note**: The PrometheusRules and prometheus-adapter config contain `namespace="shopscale"` in PromQL queries. If you change the namespace, update these in `deploy/base/observability/`.
+> **Note**: The PrometheusRules contain `namespace="shopscale"` in PromQL queries. If you change the namespace, update these in `deploy/base/observability/`.

@@ -55,7 +55,13 @@ oc patch configmap shopscale-config -n shopscale --type='merge' \
   -p '{"data":{"OTEL_EXPORTER_OTLP_ENDPOINT":"http://new-tempo:4317"}}'
 ```
 
-Observability resources (PrometheusRules, Tempo) are included in the Kustomize base. Logging (LokiStack, ClusterLogForwarder) and COO UIPlugins (distributed tracing, dashboards, logging) are applied separately as cluster-scoped resources.
+Observability resources (PrometheusRules, Tempo) are included in the Kustomize base. Logging requires a separate setup step:
+
+```bash
+./scripts/00-setup-logging.sh    # LokiStack + ClusterLogForwarder + logging UIPlugin
+```
+
+This deploys a LokiStack (`1x.extra-small`) with MinIO S3 backend and a ClusterLogForwarder that routes application and infrastructure logs. COO UIPlugins (distributed tracing, dashboards, logging) are applied by `scripts/02-deploy-base.sh`.
 
 ---
 
