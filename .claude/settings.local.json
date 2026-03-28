@@ -31,7 +31,17 @@
       "Bash(oc auth:*)",
       "Bash(oc delete:*)",
       "Bash(oc label:*)",
-      "Bash(python3 -c \":*)"
+      "Bash(python3 -c \":*)",
+      "Bash(python3 -c \"import json,sys; d=json.load\\(sys.stdin\\); r=d.get\\(''''data'''',{}\\).get\\(''''result'''',[]\\); print\\(f''''count={len\\(r\\)}''''\\); [print\\(f''''  {x[metric].get\\(container,?\\)} = {x[value][1]}''''\\) for x in r[:5]]\")",
+      "Bash(oc run:*)",
+      "Bash(ls:*)",
+      "Bash(/Users/cbowland/workspace/AutoscalingDemo/scripts/01-build-images.sh 2>&1)",
+      "Bash(for dep:*)",
+      "Bash(do oc:*)",
+      "Bash(oc api-resources:*)",
+      "Bash(python3 -c \"import json,sys,base64; d=json.load\\(sys.stdin\\); print\\({k: base64.b64decode\\(v\\).decode\\(\\) for k,v in d.items\\(\\)}\\)\")",
+      "Bash(cat:*)",
+      "Bash(oc create:*)"
     ]
   }
 }

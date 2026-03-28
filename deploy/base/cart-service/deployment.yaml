@@ -26,6 +26,8 @@ spec:
         env:
         - name: OTEL_SERVICE_NAME
           value: "cart-service"
+        - name: OTEL_EXPORTER_OTLP_HEADERS
+          value: "x-scope-orgid=shopscale"
         resources:
           requests:
             cpu: 50m

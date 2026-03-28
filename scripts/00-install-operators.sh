@@ -166,7 +166,33 @@ spec:
 EOF
 
 # --------------------------------------------------------------------------
-# 6. Cluster Observability Operator
+# 6. Red Hat build of OpenTelemetry
+# --------------------------------------------------------------------------
+info "Installing Red Hat build of OpenTelemetry operator..."
+oc create namespace openshift-opentelemetry-operator 2>/dev/null || true
+ensure_operatorgroup openshift-opentelemetry-operator '
+apiVersion: operators.coreos.com/v1
+kind: OperatorGroup
+metadata:
+  name: opentelemetry-operator
+  namespace: openshift-opentelemetry-operator
+spec: {}'
+oc apply -f - <<'EOF'
+apiVersion: operators.coreos.com/v1alpha1
+kind: Subscription
+metadata:
+  name: opentelemetry-product
+  namespace: openshift-opentelemetry-operator
+spec:
+  channel: stable
+  installPlanApproval: Automatic
+  name: opentelemetry-product
+  source: redhat-operators
+  sourceNamespace: openshift-marketplace
+EOF
+
+# --------------------------------------------------------------------------
+# 7. Cluster Observability Operator (COO)
 # --------------------------------------------------------------------------
 info "Installing Cluster Observability Operator..."
 oc apply -f - <<'EOF'
@@ -184,7 +210,7 @@ spec:
 EOF
 
 # --------------------------------------------------------------------------
-# 7. Enable User Workload Monitoring
+# 8. Enable User Workload Monitoring
 # --------------------------------------------------------------------------
 info "Enabling user workload monitoring..."
 oc apply -f - <<'EOF'
@@ -199,14 +225,14 @@ data:
 EOF
 
 # --------------------------------------------------------------------------
-# 8. Expose internal registry (for image push)
+# 9. Expose internal registry (for image push)
 # --------------------------------------------------------------------------
 info "Exposing internal image registry..."
 oc patch configs.imageregistry.operator.openshift.io/cluster --type merge \
   -p '{"spec":{"defaultRoute":true}}' 2>/dev/null || warn "Could not expose registry route (may already be exposed)"
 
 # --------------------------------------------------------------------------
-# 9. Deploy MinIO for Loki S3 storage
+# 10. Deploy MinIO for S3 storage (Loki + Tempo)
 # --------------------------------------------------------------------------
 info "Deploying MinIO for Loki S3 storage..."
 oc apply -f - <<'EOF'
@@ -324,6 +350,7 @@ spec:
           mc alias set local http://minio.openshift-logging.svc:9000 minioadmin minioadmin
           mc mb local/loki-logs --ignore-existing
           mc anonymous set download local/loki-logs
+          mc mb local/tempo-traces --ignore-existing
 EOF
 oc wait --for=condition=complete job/minio-create-bucket -n openshift-logging --timeout=60s 2>/dev/null \
     && success "MinIO bucket 'loki-logs' created" \
@@ -341,7 +368,7 @@ oc create secret generic logging-loki-s3 \
 success "logging-loki-s3 secret created"
 
 # --------------------------------------------------------------------------
-# 10. Create HyperConverged CR (activates OpenShift Virtualization)
+# 11. Create HyperConverged CR (activates OpenShift Virtualization)
 # --------------------------------------------------------------------------
 section "Waiting for OpenShift Virtualization operator to be ready..."
 info "This may take a few minutes..."

@@ -34,6 +34,8 @@ spec:
           value: "v2"
         - name: OTEL_SERVICE_NAME
           value: "web-frontend"
+        - name: OTEL_EXPORTER_OTLP_HEADERS
+          value: "x-scope-orgid=shopscale"
         - name: NAMESPACE
           valueFrom:
             fieldRef:

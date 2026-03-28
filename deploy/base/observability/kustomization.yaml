@@ -3,3 +3,4 @@ kind: Kustomization
 resources:
 - prometheus-rules.yaml
 - tempo.yaml
+- otel-collector.yaml

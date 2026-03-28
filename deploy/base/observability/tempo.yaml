@@ -1,23 +1,31 @@
+apiVersion: v1
+kind: Secret
+metadata:
+  name: tempo-s3
+stringData:
+  endpoint: http://minio.openshift-logging.svc:9000
+  bucket: tempo-traces
+  access_key_id: minioadmin
+  access_key_secret: minioadmin
+---
 apiVersion: tempo.grafana.com/v1alpha1
-kind: TempoMonolithic
+kind: TempoStack
 metadata:
   name: tempo-shopscale
 spec:
+  managementState: Managed
   storage:
-    traces:
-      backend: memory
-      size: 1Gi
-  jaegerui:
-    enabled: true
-    route:
+    secret:
+      name: tempo-s3
+      type: s3
+  template:
+    gateway:
       enabled: true
-      termination: edge
-  multitenancy:
-    enabled: true
+    queryFrontend:
+      jaegerQuery:
+        enabled: true
+  tenants:
     mode: openshift
-  ingestion:
-    otlp:
-      grpc:
-        enabled: true
-      http:
-        enabled: true
+    authentication:
+    - tenantName: shopscale
+      tenantId: shopscale
