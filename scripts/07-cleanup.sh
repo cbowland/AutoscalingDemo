@@ -25,4 +25,10 @@ oc delete namespace "$NAMESPACE" --wait=true --timeout=120s 2>/dev/null || {
 info "Cleaning up observability resources..."
 oc delete -f "$(dirname "$0")/../observability/logging/" 2>/dev/null || true
 
+info "Cleaning up cluster-scoped RBAC..."
+oc delete clusterrolebinding shopscale-tempostack-traces 2>/dev/null || true
+oc delete clusterrole shopscale-tempostack-traces 2>/dev/null || true
+oc delete clusterrolebinding shopscale-loki-application-logs 2>/dev/null || true
+oc delete clusterrole shopscale-loki-application-logs 2>/dev/null || true
+
 success "Cleanup complete!"

@@ -58,8 +58,11 @@ else
 fi
 echo ""
 
-info "You can also query Tempo directly:"
-echo "  oc exec -n $NAMESPACE deploy/order-service -- curl -s http://tempo-shopscale-query-frontend:3200/api/search?tags=service.name%3Dpayment-gateway"
+info "You can also query Tempo via the gateway (requires a bearer token):"
+echo "  TOKEN=\$(oc create token otel-collector -n $NAMESPACE)"
+echo "  oc run trace-query -n $NAMESPACE --rm -i --restart=Never --image=registry.access.redhat.com/ubi9/ubi-minimal:latest -- \\"
+echo "    curl -sk 'https://tempo-tempo-shopscale-gateway:8080/api/traces/v1/shopscale/tempo/api/search?tags=service.name%3Dpayment-gateway' \\"
+echo "    -H \"Authorization: Bearer \$TOKEN\""
 echo ""
 
 # Send a few more to create a richer trace history

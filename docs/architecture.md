@@ -71,9 +71,29 @@ The payment-gateway runs as a KubeVirt VirtualMachine:
 ## Observability Stack
 
 - **Metrics**: User workload monitoring → Prometheus → ServiceMonitors → OpenShift Console (COO Dashboards UIPlugin)
-- **Traces**: OpenTelemetry SDK → OTLP → Tempo (TempoMonolithic) → OpenShift Console (COO Distributed Tracing UIPlugin)
+- **Traces**: OpenTelemetry SDK → OTLP → OpenTelemetry Collector → TempoStack gateway (bearer token auth) → OpenShift Console (COO Distributed Tracing UIPlugin)
 - **Logs**: Structured JSON → ClusterLogForwarder (collector) → LokiStack (1x.extra-small, MinIO S3 backend) → OpenShift Console (COO Logging UIPlugin)
 - **Alerts**: PrometheusRules for HPA max replicas, high error rates, payment gateway down
+
+### Tracing Architecture
+
+```
+Application Pods (shopscale namespace)
+    |  (OTLP gRPC, no TLS)
+    v
+OpenTelemetry Collector "otel" (shopscale namespace)
+    |  (OTLP gRPC, TLS + bearer token, x-scope-orgid=shopscale)
+    v
+TempoStack Gateway "tempo-shopscale" (shopscale namespace)
+    |  (mTLS, internal)
+    v
+TempoStack Distributor → Ingester → S3 (MinIO)
+    |
+    v
+OpenShift Console (Observe > Traces)
+```
+
+The OpenTelemetry Collector bridges application traces to the TempoStack. Apps send traces without authentication to the collector on port 4317. The collector adds the bearer token and tenant header, then forwards to the Tempo gateway over TLS.
 
 ### Logging Architecture
 
@@ -82,7 +102,7 @@ Application Pods (shopscale namespace)
     |  (stdout/stderr)
     v
 ClusterLogForwarder "collector" (openshift-logging)
-    |  (application + infrastructure pipelines)
+    |  (application pipeline)
     v
 LokiStack "logging-loki" (openshift-logging)
     |  (S3 storage via MinIO)

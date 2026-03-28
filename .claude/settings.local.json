@@ -41,7 +41,11 @@
       "Bash(oc api-resources:*)",
       "Bash(python3 -c \"import json,sys,base64; d=json.load\\(sys.stdin\\); print\\({k: base64.b64decode\\(v\\).decode\\(\\) for k,v in d.items\\(\\)}\\)\")",
       "Bash(cat:*)",
-      "Bash(oc create:*)"
+      "Bash(oc create:*)",
+      "Bash(find /Users/cbowland/workspace/AutoscalingDemo -type f \\\\\\(-name *.md -o -name *.html \\\\\\))",
+      "Bash(find /Users/cbowland/workspace/AutoscalingDemo -name *collector* -o -name *otel*)",
+      "Bash(grep -r prometheus-adapter /Users/cbowland/workspace/AutoscalingDemo --include=*.yaml --include=*.sh)",
+      "Bash(oc kustomize:*)"
     ]
   }
 }

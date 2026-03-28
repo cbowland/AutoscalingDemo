@@ -182,8 +182,8 @@ The demo uses LokiStack for log aggregation, deployed in the `openshift-logging`
 
 This script creates:
 - **LokiStack** (`logging-loki`) — `1x.extra-small` size with Ceph RBD storage
-- **ClusterLogForwarder** (`collector`) — Routes application and infrastructure logs to the LokiStack
-- **Collector ServiceAccount + RBAC** — Grants the collector permission to read logs
+- **ClusterLogForwarder** (`collector`) — Routes application logs to the LokiStack
+- **Collector ServiceAccount + RBAC** — Grants the collector permission to write logs (loki.grafana.com API group)
 - **Logging UIPlugin** — Enables the Logs tab in the OpenShift Console
 
 ### Viewing Logs

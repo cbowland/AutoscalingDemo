@@ -31,6 +31,7 @@ check "VPA operator" oc get csv -n openshift-vertical-pod-autoscaler -o name
 check "User workload monitoring" bash -c 'oc get configmap cluster-monitoring-config -n openshift-monitoring -o jsonpath="{.data.config\.yaml}" 2>/dev/null | grep -q "enableUserWorkload: true"'
 check "Cluster Observability Operator" oc get csv -n openshift-operators -l operators.coreos.com/cluster-observability-operator.openshift-operators -o name
 check "Tempo Operator" oc get csv -n openshift-tempo-operator -o name
+check "Red Hat OpenTelemetry Operator" oc get csv -n openshift-opentelemetry-operator -o name
 check "Loki Operator" oc get csv -n openshift-operators-redhat -l operators.coreos.com/loki-operator.openshift-operators-redhat -o name
 
 # Registry

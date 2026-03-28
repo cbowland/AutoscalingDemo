@@ -41,7 +41,8 @@ web-frontend (v1 or v2)  ──HPA (CPU)
 |---|---|
 | OpenShift Virtualization | payment-gateway VM (KubeVirt) |
 | VerticalPodAutoscaler | cart-service VPA |
-| Tempo Operator | Distributed tracing |
+| Tempo Operator | Distributed tracing (TempoStack) |
+| Red Hat build of OpenTelemetry | OTLP collector bridging apps to Tempo |
 | Loki Operator | Log aggregation (requires S3 backend) |
 | OpenShift Logging | Log forwarding |
 | Cluster Observability Operator | Console UI plugins (dashboards, tracing, logging) |
@@ -124,7 +125,7 @@ AutoscalingDemo/
 │   │   ├── config/              # Env files for configMapGenerator
 │   │   │   ├── shared.env       # OTLP endpoint, service URLs
 │   │   │   └── loadgen.env      # Load generator defaults
-│   │   └── observability/       # PrometheusRules, Tempo, LokiStack, ClusterLogForwarder
+│   │   └── observability/       # PrometheusRules, TempoStack, OTEL Collector, LokiStack
 │   └── overlays/
 │       ├── stages/              # Demo phase configs
 │       │   ├── demo-start/      # Undersized, VPA=Off, HPA=disabled
@@ -137,7 +138,7 @@ AutoscalingDemo/
 │   ├── prometheus/              # PrometheusRules
 │   ├── console-plugins/         # COO UIPlugins (tracing, dashboards, logging)
 │   ├── dashboards/              # Grafana JSON dashboards
-│   ├── tracing/                 # TempoMonolithic CR
+│   ├── tracing/                 # TempoStack CR
 │   └── logging/                 # LokiStack + ClusterLogForwarder
 ├── scripts/                 # Demo automation scripts
 └── docs/                    # Runbook and architecture docs
