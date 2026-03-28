@@ -4,4 +4,3 @@ metadata:
   name: shopscale
   labels:
     app.kubernetes.io/part-of: shopscale
-    openshift.io/cluster-monitoring: "true"

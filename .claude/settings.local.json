@@ -29,7 +29,9 @@
       "Bash(oc adm:*)",
       "Bash(oc exec:*)",
       "Bash(oc auth:*)",
-      "Bash(oc delete:*)"
+      "Bash(oc delete:*)",
+      "Bash(oc label:*)",
+      "Bash(python3 -c \":*)"
     ]
   }
 }
