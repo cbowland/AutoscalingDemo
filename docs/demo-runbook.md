@@ -206,7 +206,7 @@ exit
 
 - Script stops the payment-gateway VM
 - order-service gracefully degrades (falls back to mock payment success)
-- `PaymentGatewayDown` alert fires after ~1 minute (show in Observe → Alerting)
+- `PaymentGatewayDown` alert fires after ~1 minute (show in Observe → Alerts)
 - Script restarts the VM and verifies recovery
 - Alert resolves automatically
 
@@ -279,7 +279,7 @@ The script prints console URLs, useful PromQL/LogQL queries, and current cluster
 - Filter by namespace: `shopscale`
 - Filter by error status: `|= "ERROR"` or `| status="declined"`
 
-**Alerts (OpenShift Console → Observe → Alerting)**:
+**Alerts (OpenShift Console → Observe → Alerts)**:
 - `HPAMaxReplicasReached` — HPA at capacity ceiling for 2+ minutes
 - `HighErrorRate` — web-frontend >5% error rate for 2+ minutes
 - `PaymentGatewayDown` — payment gateway VM unreachable for 1+ minute

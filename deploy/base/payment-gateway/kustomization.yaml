@@ -4,3 +4,4 @@ resources:
 - vm.yaml
 - cloudinit-secret.yaml
 - service.yaml
+- servicemonitor.yaml

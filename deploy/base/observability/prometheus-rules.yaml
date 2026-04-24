@@ -31,7 +31,9 @@ spec:
         summary: "High error rate in web-frontend"
         description: "Web frontend has >5% error rate."
     - alert: PaymentGatewayDown
-      expr: up{job="payment-gateway", namespace="shopscale"} == 0
+      expr: |
+        up{job="payment-gateway", namespace="shopscale"} == 0
+        or absent(up{job="payment-gateway", namespace="shopscale"})
       for: 1m
       labels:
         severity: critical

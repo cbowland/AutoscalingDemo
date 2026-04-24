@@ -12,6 +12,32 @@ spec:
     secret:
       name: logging-loki-s3
       type: s3
-  storageClassName: ocs-external-storagecluster-ceph-rbd
+  storageClassName: standard-csi
+  template:
+    compactor:
+      tolerations:
+      - key: node-role.kubernetes.io/master
+        operator: Exists
+        effect: NoSchedule
+    indexGateway:
+      tolerations:
+      - key: node-role.kubernetes.io/master
+        operator: Exists
+        effect: NoSchedule
+    ingester:
+      tolerations:
+      - key: node-role.kubernetes.io/master
+        operator: Exists
+        effect: NoSchedule
+    querier:
+      tolerations:
+      - key: node-role.kubernetes.io/master
+        operator: Exists
+        effect: NoSchedule
+    queryFrontend:
+      tolerations:
+      - key: node-role.kubernetes.io/master
+        operator: Exists
+        effect: NoSchedule
   tenants:
     mode: openshift-logging

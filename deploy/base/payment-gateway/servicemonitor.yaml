@@ -1,0 +1,14 @@
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  name: payment-gateway
+  labels:
+    app: payment-gateway
+spec:
+  selector:
+    matchLabels:
+      app: payment-gateway
+  endpoints:
+  - port: http
+    path: /metrics
+    interval: 15s

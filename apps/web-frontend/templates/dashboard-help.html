@@ -216,7 +216,7 @@ web-frontend (v1/v2)  ----HPA----> scales 1-5 pods on CPU
                 <strong>Watch for:</strong> Three VM demo scenarios are available:
             </div>
             <p><strong>Tracing:</strong> Send a checkout request and open Observe > Traces. Filter by <code>service.name = payment-gateway</code>. The <code>process_payment_legacy</code> span runs inside the KubeVirt VM — proving traces propagate across the container-to-VM boundary.</p>
-            <p><strong>Failure:</strong> Stop the payment-gateway VM. The <code>PaymentGatewayDown</code> alert fires after ~1 minute (check Observe > Alerting). Order-service falls back to mock payments. Restart the VM to see the alert resolve.</p>
+            <p><strong>Failure:</strong> Stop the payment-gateway VM. The <code>PaymentGatewayDown</code> alert fires after ~1 minute (check Observe > Alerts). Order-service falls back to mock payments. Restart the VM to see the alert resolve.</p>
             <p><strong>Live Migration:</strong> Trigger a live migration while traffic is flowing. The VM moves to another node with zero downtime — health checks continue passing throughout.</p>
 
             <h3>6. Load Test Stops</h3>

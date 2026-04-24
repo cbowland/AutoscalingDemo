@@ -17,7 +17,7 @@ echo "  - HighErrorRate: fires when web-frontend has >5% error rate for 2 minute
 echo ""
 
 if [ "$CONSOLE_URL" != "N/A" ]; then
-    info "Watch alerts at: ${CONSOLE_URL}/observe/alerting"
+    info "Watch alerts at: ${CONSOLE_URL}/monitoring/alerts"
 fi
 echo ""
 
@@ -74,7 +74,7 @@ fi
 
 if [ "$CONSOLE_URL" != "N/A" ]; then
     echo ""
-    info "View the firing alert: ${CONSOLE_URL}/observe/alerting"
+    info "View the firing alert: ${CONSOLE_URL}/monitoring/alerts"
 fi
 echo ""
 
