@@ -1,3 +1,6 @@
+# Claude local settings
+.claude/
+
 # Environment files (app-level .env for local dev)
 apps/**/.env
 !apps/**/.env.example
