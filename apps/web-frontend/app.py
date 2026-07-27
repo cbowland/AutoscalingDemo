@@ -1,6 +1,7 @@
 import os
 import logging
 import math
+import time
 from datetime import datetime, timezone
 from dotenv import load_dotenv
 
@@ -370,6 +371,86 @@ def service_metrics():
         response['error'] = 'metrics unavailable'
 
     return jsonify(response)
+
+
+VALID_PROFILES = {'ramp', 'spike', 'wave', 'step'}
+
+
+@app.route('/api/load-profile', methods=['GET'])
+def get_load_profile():
+    if not K8S_AVAILABLE:
+        return jsonify({'error': 'Kubernetes API not available'}), 503
+    try:
+        v1 = k8s_client.CoreV1Api()
+        apps_v1 = k8s_client.AppsV1Api()
+        cm = v1.read_namespaced_config_map('loadgen-config', NAMESPACE)
+        deploy = apps_v1.read_namespaced_deployment('load-generator', NAMESPACE)
+        return jsonify({
+            'profile': cm.data.get('LOCUST_PROFILE', 'ramp'),
+            'users': int(cm.data.get('LOCUST_USERS', '10')),
+            'active': (deploy.spec.replicas or 0) > 0,
+        })
+    except Exception as e:
+        return jsonify({'error': str(e)}), 500
+
+
+@app.route('/api/load-profile', methods=['POST'])
+def set_load_profile():
+    if not K8S_AVAILABLE:
+        return jsonify({'error': 'Kubernetes API not available'}), 503
+    data = request.get_json(force=True)
+    profile = data.get('profile', '').lower()
+    users = int(data.get('users', 100))
+
+    if profile == 'stop':
+        try:
+            apps_v1 = k8s_client.AppsV1Api()
+            apps_v1.patch_namespaced_deployment_scale(
+                'load-generator', NAMESPACE,
+                body={'spec': {'replicas': 0}},
+            )
+            return jsonify({'status': 'stopped'})
+        except Exception as e:
+            return jsonify({'error': str(e)}), 500
+
+    if profile not in VALID_PROFILES:
+        return jsonify({'error': f'Invalid profile. Must be one of: {", ".join(sorted(VALID_PROFILES))}, stop'}), 400
+
+    try:
+        v1 = k8s_client.CoreV1Api()
+        apps_v1 = k8s_client.AppsV1Api()
+
+        v1.patch_namespaced_config_map(
+            'loadgen-config', NAMESPACE,
+            body={'data': {
+                'LOCUST_PROFILE': profile,
+                'LOCUST_USERS': str(users),
+            }},
+        )
+
+        apps_v1.patch_namespaced_deployment_scale(
+            'load-generator', NAMESPACE,
+            body={'spec': {'replicas': 1}},
+        )
+
+        apps_v1.patch_namespaced_deployment(
+            'load-generator', NAMESPACE,
+            body={
+                'spec': {
+                    'template': {
+                        'metadata': {
+                            'annotations': {
+                                'shopscale/restartedAt': str(int(time.time())),
+                            }
+                        }
+                    }
+                }
+            },
+        )
+
+        return jsonify({'status': 'started', 'profile': profile, 'users': users})
+    except Exception as e:
+        return jsonify({'error': str(e)}), 500
 
 
 @app.route('/health')
