@@ -1,5 +1,6 @@
 import os
 import logging
+import math
 from dotenv import load_dotenv
 
 load_dotenv()
@@ -287,6 +288,83 @@ def cluster_status():
         "events": events,
         "pod_metrics": pod_metrics,
         "namespace": NAMESPACE,
+    })
+
+
+THANOS_URL = 'https://thanos-querier.openshift-monitoring.svc:9091/api/v1/query'
+SA_TOKEN_PATH = '/var/run/secrets/kubernetes.io/serviceaccount/token'
+SA_CA_PATH = '/var/run/secrets/kubernetes.io/serviceaccount/ca.crt'
+
+SERVICE_METRICS_MAP = {
+    'web_frontend': 'web-frontend',
+    'product_catalog': 'product-catalog',
+    'cart': 'cart-service',
+    'order_service': 'order-service',
+    'payment': 'payment-gateway',
+}
+
+RATE_QUERIES = {
+    'web-frontend': 'sum(rate(web_frontend_requests_total{namespace="shopscale"}[1m]))',
+    'product-catalog': 'sum(rate(product_catalog_requests_total{namespace="shopscale"}[1m]))',
+    'cart-service': 'sum(rate(cart_requests_total{namespace="shopscale"}[1m]))',
+    'order-service': 'sum(rate(order_service_orders_total{namespace="shopscale"}[1m]))',
+    'payment-gateway': 'sum(rate(payment_requests_total{namespace="shopscale"}[1m]))',
+}
+
+LATENCY_QUERIES = {
+    'web-frontend': 'histogram_quantile(0.95, sum by (le)(rate(web_frontend_request_duration_seconds_bucket{namespace="shopscale"}[5m])))',
+    'product-catalog': 'histogram_quantile(0.95, sum by (le)(rate(product_catalog_request_duration_seconds_bucket{namespace="shopscale"}[5m])))',
+    'cart-service': 'histogram_quantile(0.95, sum by (le)(rate(cart_request_duration_seconds_bucket{namespace="shopscale"}[5m])))',
+    'order-service': 'histogram_quantile(0.95, sum by (le)(rate(order_service_order_duration_seconds_bucket{namespace="shopscale"}[5m])))',
+    'payment-gateway': 'histogram_quantile(0.95, sum by (le)(rate(payment_processing_seconds_bucket{namespace="shopscale"}[5m])))',
+}
+
+
+def _query_thanos(query):
+    """Execute an instant PromQL query against Thanos Querier."""
+    try:
+        token = open(SA_TOKEN_PATH).read().strip()
+    except FileNotFoundError:
+        return None
+    try:
+        resp = requests.get(
+            THANOS_URL,
+            params={'query': query},
+            headers={'Authorization': f'Bearer {token}'},
+            verify=SA_CA_PATH,
+            timeout=5,
+        )
+        if resp.status_code == 200:
+            return resp.json()
+    except Exception:
+        pass
+    return None
+
+
+@app.route('/api/service-metrics')
+def service_metrics():
+    from datetime import datetime, timezone
+    services = {}
+
+    for svc, query in RATE_QUERIES.items():
+        result = _query_thanos(query)
+        rps = 0.0
+        if result and result.get('data', {}).get('result'):
+            rps = float(result['data']['result'][0]['value'][1])
+        services.setdefault(svc, {})['rps'] = round(rps, 2)
+
+    for svc, query in LATENCY_QUERIES.items():
+        result = _query_thanos(query)
+        latency_ms = 0.0
+        if result and result.get('data', {}).get('result'):
+            val = float(result['data']['result'][0]['value'][1])
+            if not math.isnan(val):
+                latency_ms = round(val * 1000, 1)
+        services.setdefault(svc, {})['p95_latency_ms'] = latency_ms
+
+    return jsonify({
+        'services': services,
+        'timestamp': datetime.now(timezone.utc).isoformat(),
     })
 
 
