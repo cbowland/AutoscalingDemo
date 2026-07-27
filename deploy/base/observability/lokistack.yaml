@@ -12,7 +12,7 @@ spec:
     secret:
       name: logging-loki-s3
       type: s3
-  storageClassName: standard-csi
+  storageClassName: __STORAGE_CLASS__
   template:
     compactor:
       tolerations:

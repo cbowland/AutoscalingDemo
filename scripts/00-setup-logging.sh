@@ -42,14 +42,64 @@ oc get secret logging-loki-s3 -n openshift-logging &>/dev/null || {
 success "S3 secret exists"
 
 # --------------------------------------------------------------------------
-# 3. Create LokiStack
+# 3. Detect a suitable StorageClass
+# --------------------------------------------------------------------------
+info "Detecting StorageClass..."
+
+STORAGE_CLASS=""
+
+# Preferred StorageClasses in priority order (block storage for Loki RWO PVCs)
+PREFERRED_CLASSES=(
+    "gp3-csi"
+    "gp2-csi"
+    "managed-csi"
+    "thin-csi"
+    "standard-csi"
+)
+
+AVAILABLE_CLASSES=$(oc get sc -o jsonpath='{.items[*].metadata.name}' 2>/dev/null)
+
+# Try preferred classes first
+for candidate in "${PREFERRED_CLASSES[@]}"; do
+    for available in $AVAILABLE_CLASSES; do
+        if [ "$candidate" = "$available" ]; then
+            STORAGE_CLASS="$candidate"
+            break 2
+        fi
+    done
+done
+
+# Fall back to the cluster default StorageClass
+if [ -z "$STORAGE_CLASS" ]; then
+    STORAGE_CLASS=$(oc get sc -o jsonpath='{.items[?(@.metadata.annotations.storageclass\.kubernetes\.io/is-default-class=="true")].metadata.name}' 2>/dev/null | awk '{print $1}')
+fi
+
+# Fall back to any RBD/Ceph class
+if [ -z "$STORAGE_CLASS" ]; then
+    STORAGE_CLASS=$(echo "$AVAILABLE_CLASSES" | tr ' ' '\n' | grep -E 'rbd|ceph|block' | head -1)
+fi
+
+# Last resort: first available class
+if [ -z "$STORAGE_CLASS" ]; then
+    STORAGE_CLASS=$(echo "$AVAILABLE_CLASSES" | awk '{print $1}')
+fi
+
+if [ -z "$STORAGE_CLASS" ]; then
+    error "No StorageClass found on this cluster. Cannot create LokiStack."
+    exit 1
+fi
+
+success "Using StorageClass: ${STORAGE_CLASS}"
+
+# --------------------------------------------------------------------------
+# 4. Create LokiStack
 # --------------------------------------------------------------------------
 info "Creating LokiStack..."
-oc apply -f "${PROJECT_ROOT}/deploy/base/observability/lokistack.yaml"
+sed "s/__STORAGE_CLASS__/${STORAGE_CLASS}/g" "${PROJECT_ROOT}/deploy/base/observability/lokistack.yaml" | oc apply -f -
 success "LokiStack created"
 
 # --------------------------------------------------------------------------
-# 4. Create ServiceAccount and RBAC for log collector
+# 5. Create ServiceAccount and RBAC for log collector
 # --------------------------------------------------------------------------
 info "Creating collector ServiceAccount and RBAC..."
 oc create serviceaccount collector -n openshift-logging 2>/dev/null || true
@@ -65,14 +115,30 @@ oc apply -f "${PROJECT_ROOT}/deploy/base/observability/collector-loki-rbac.yaml"
 success "Loki gateway RBAC configured"
 
 # --------------------------------------------------------------------------
-# 5. Create ClusterLogForwarder
+# 6. Create ClusterLogForwarder
 # --------------------------------------------------------------------------
 info "Creating ClusterLogForwarder..."
 oc apply -f "${PROJECT_ROOT}/deploy/base/observability/clusterlogforwarder.yaml"
 success "ClusterLogForwarder created"
 
+# Wait for the collector-metrics serving cert secret (auto-created by the
+# service-serving-cert-signer once the Logging operator reconciles the
+# collector metrics Service)
+info "Waiting for collector-metrics secret..."
+for i in $(seq 1 30); do
+    if oc get secret collector-metrics -n openshift-logging &>/dev/null; then
+        success "collector-metrics secret is available"
+        break
+    fi
+    if [ "$i" = "30" ]; then
+        warn "collector-metrics secret not yet available. Collector pods may restart until it appears."
+    fi
+    echo -n "."
+    sleep 5
+done
+
 # --------------------------------------------------------------------------
-# 6. Wait for LokiStack to be ready
+# 7. Wait for LokiStack to be ready
 # --------------------------------------------------------------------------
 info "Waiting for LokiStack to be ready (this may take a few minutes)..."
 RETRIES=30
@@ -87,16 +153,17 @@ for i in $(seq 1 $RETRIES); do
         echo "  oc get lokistack logging-loki -n openshift-logging -o yaml"
         echo ""
         warn "Common issues:"
-        echo "  - StorageClass 'gp3-csi' may not exist. List available:"
+        echo "  - StorageClass '${STORAGE_CLASS}' may not support RWO volumes. List available:"
         echo "    oc get sc"
-        echo "  - Update lokistack.yaml with the correct storageClassName"
+        echo "  - MinIO may not be running: oc get pods -n openshift-logging -l app=minio"
+        echo "  - Check LokiStack component pods: oc get pods -n openshift-logging -l app.kubernetes.io/instance=logging-loki"
     fi
     echo -n "."
     sleep 10
 done
 
 # --------------------------------------------------------------------------
-# 7. Apply UIPlugin for logging console integration
+# 8. Apply UIPlugin for logging console integration
 # --------------------------------------------------------------------------
 info "Creating logging UIPlugin..."
 oc apply -f "${PROJECT_ROOT}/observability/console-plugins/logging.yaml"

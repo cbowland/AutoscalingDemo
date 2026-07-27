@@ -121,7 +121,7 @@ metadata:
   name: loki-operator
   namespace: openshift-operators-redhat
 spec:
-  channel: stable-6.4
+  channel: stable-6.6
   installPlanApproval: Automatic
   name: loki-operator
   source: redhat-operators
@@ -158,7 +158,7 @@ metadata:
   name: cluster-logging
   namespace: openshift-logging
 spec:
-  channel: stable-6.4
+  channel: stable-6.6
   installPlanApproval: Automatic
   name: cluster-logging
   source: redhat-operators
@@ -394,6 +394,27 @@ metadata:
   namespace: openshift-cnv
 spec: {}
 EOF
+
+# --------------------------------------------------------------------------
+# 12. Fix Tempo Operator ServiceMonitor (bearerTokenFile → secret ref)
+# --------------------------------------------------------------------------
+info "Waiting for Tempo Operator ServiceMonitor to appear..."
+RETRIES=30
+for i in $(seq 1 $RETRIES); do
+    if oc get servicemonitor tempo-operator-controller-manager-metrics-monitor -n openshift-tempo-operator &>/dev/null; then
+        info "Patching Tempo Operator ServiceMonitor to fix bearerTokenFile rejection..."
+        oc patch servicemonitor tempo-operator-controller-manager-metrics-monitor \
+          -n openshift-tempo-operator --type=json \
+          -p '[
+            {"op": "remove", "path": "/spec/endpoints/0/bearerTokenFile"},
+            {"op": "add", "path": "/spec/endpoints/0/bearerTokenSecret", "value": {"name": "", "key": ""}}
+          ]' 2>/dev/null && success "Tempo Operator ServiceMonitor patched" \
+            || warn "Could not patch ServiceMonitor — may need manual fix"
+        break
+    fi
+    echo -n "."
+    sleep 10
+done
 
 # --------------------------------------------------------------------------
 # Done
