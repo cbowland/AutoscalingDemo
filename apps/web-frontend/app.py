@@ -1,6 +1,7 @@
 import os
 import logging
 import math
+from datetime import datetime, timezone
 from dotenv import load_dotenv
 
 load_dotenv()
@@ -295,14 +296,6 @@ THANOS_URL = 'https://thanos-querier.openshift-monitoring.svc:9091/api/v1/query'
 SA_TOKEN_PATH = '/var/run/secrets/kubernetes.io/serviceaccount/token'
 SA_CA_PATH = '/var/run/secrets/kubernetes.io/serviceaccount/ca.crt'
 
-SERVICE_METRICS_MAP = {
-    'web_frontend': 'web-frontend',
-    'product_catalog': 'product-catalog',
-    'cart': 'cart-service',
-    'order_service': 'order-service',
-    'payment': 'payment-gateway',
-}
-
 RATE_QUERIES = {
     'web-frontend': 'sum(rate(web_frontend_requests_total{namespace="shopscale"}[1m]))',
     'product-catalog': 'sum(rate(product_catalog_requests_total{namespace="shopscale"}[1m]))',
@@ -323,7 +316,8 @@ LATENCY_QUERIES = {
 def _query_thanos(query):
     """Execute an instant PromQL query against Thanos Querier."""
     try:
-        token = open(SA_TOKEN_PATH).read().strip()
+        with open(SA_TOKEN_PATH) as f:
+            token = f.read().strip()
     except FileNotFoundError:
         return None
     try:
@@ -336,36 +330,46 @@ def _query_thanos(query):
         )
         if resp.status_code == 200:
             return resp.json()
-    except Exception:
+    except (requests.RequestException, OSError, ValueError):
         pass
     return None
 
 
 @app.route('/api/service-metrics')
 def service_metrics():
-    from datetime import datetime, timezone
     services = {}
+    any_query_succeeded = False
 
     for svc, query in RATE_QUERIES.items():
         result = _query_thanos(query)
         rps = 0.0
         if result and result.get('data', {}).get('result'):
             rps = float(result['data']['result'][0]['value'][1])
-        services.setdefault(svc, {})['rps'] = round(rps, 2)
+            any_query_succeeded = True
+        if not math.isnan(rps) and not math.isinf(rps):
+            services.setdefault(svc, {})['rps'] = round(rps, 2)
+        else:
+            services.setdefault(svc, {})['rps'] = 0.0
 
     for svc, query in LATENCY_QUERIES.items():
         result = _query_thanos(query)
         latency_ms = 0.0
         if result and result.get('data', {}).get('result'):
             val = float(result['data']['result'][0]['value'][1])
+            any_query_succeeded = True
             if not math.isnan(val):
                 latency_ms = round(val * 1000, 1)
         services.setdefault(svc, {})['p95_latency_ms'] = latency_ms
 
-    return jsonify({
+    response = {
         'services': services,
         'timestamp': datetime.now(timezone.utc).isoformat(),
-    })
+    }
+
+    if not any_query_succeeded:
+        response['error'] = 'metrics unavailable'
+
+    return jsonify(response)
 
 
 @app.route('/health')
