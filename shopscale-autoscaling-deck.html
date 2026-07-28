@@ -551,7 +551,63 @@
       </div>
     </div>
 
-    <!-- SLIDE 6: VPA -->
+    <!-- SLIDE 6: HPA AS DIAGNOSTIC TOOL -->
+    <div class="slide glow-center" data-notes="<strong>Key insight:</strong> HPA scaling patterns are diagnostic — they reveal your application's workload characteristics. CPU-bound services (web-frontend, product-catalog) scale linearly with request rate. Memory-bound services (order-service) exhibit 'sticky' scaling — memory doesn't release as fast as CPU, so scale-down is delayed.<br><br><strong>What to show the customer:</strong> Open the /dashboard/analysis page and point out the time-to-first-scale metric for each HPA. CPU-based HPAs scale within seconds of threshold crossing. Memory-based HPAs may take longer because memory metrics update less frequently.<br><br>The provisioning ratio (current utilization / target) tells you whether pods are right-sized: below 0.5 means over-provisioned, above 0.9 means under-provisioned.">
+      <div class="slide-label animate-in">—— Capacity Planning</div>
+      <h2 class="animate-in"><img class="rh-icon small accent" src="https://cdn.jsdelivr.net/npm/@rhds/icons@2.1.0/standard/trend-up.svg" alt=""> Understanding Workload Characteristics <span class="accent">Through HPA</span></h2>
+      <div class="content-body animate-in">
+        <p style="font-size: var(--rh-font-size-body-text-lg, 1.125rem); color: var(--text-secondary); margin-bottom: var(--rh-space-lg, 24px); max-width: 800px;">HPA scaling patterns are a diagnostic tool for capacity planning — not just a reactive mechanism.</p>
+        <div style="display: grid; grid-template-columns: 1fr 1fr 1fr; gap: var(--rh-space-md, 16px);">
+          <div class="pillar">
+            <h3 style="font-size: 1rem;"><span class="accent">CPU-Bound</span> Services</h3>
+            <p>web-frontend, product-catalog</p>
+            <p style="color: var(--text-muted);">Linear scaling with request rate. Fast scale-up, predictable scale-down.</p>
+          </div>
+          <div class="pillar">
+            <h3 style="font-size: 1rem;"><span class="accent">Memory-Bound</span> Services</h3>
+            <p>order-service</p>
+            <p style="color: var(--text-muted);">Sticky scaling — memory doesn't release as fast as CPU. Slower scale-down.</p>
+          </div>
+          <div class="pillar">
+            <h3 style="font-size: 1rem;"><span class="accent">Scaling</span> Efficiency</h3>
+            <p>Time-to-scale, provisioning ratio</p>
+            <p style="color: var(--text-muted);">Measures how efficiently your HPAs respond. Tunable via stabilization windows.</p>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- SLIDE 7: LOAD PROFILES -->
+    <div class="slide" data-notes="<strong>Which profile for which question:</strong><br><br>- <strong>Step:</strong> 'What's my scaling threshold?' — clean staircase makes it easy to identify the exact point where each HPA triggers<br>- <strong>Spike:</strong> 'How fast can we react?' — tests HPA reaction time and reveals over-provisioning cost during scale-down<br>- <strong>Wave:</strong> 'Are our stabilization windows tuned?' — oscillating traffic reveals flapping if windows are too short<br>- <strong>Ramp:</strong> 'What's our steady-state capacity?' — gradual increase shows sustained scaling behavior<br><br>Run these via the Analysis dashboard (/dashboard/analysis) or via ./scripts/03-capacity-analysis.sh for a guided walkthrough.">
+      <div class="slide-label animate-in">—— Load Profiles</div>
+      <h2 class="animate-in"><img class="rh-icon small accent" src="https://cdn.jsdelivr.net/npm/@rhds/icons@2.1.0/standard/process-automation.svg" alt=""> Load Profiles Reveal <span class="accent">Scaling Behavior</span></h2>
+      <div class="content-body animate-in">
+        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: var(--rh-space-md, 16px);">
+          <div class="pillar">
+            <h3 style="font-size: 1rem;"><span class="accent">Step</span></h3>
+            <p>25% → 50% → 75% → 100%</p>
+            <p style="color: var(--text-muted);">Clean staircase — easiest to correlate with scaling events. Identifies exact scaling thresholds.</p>
+          </div>
+          <div class="pillar">
+            <h3 style="font-size: 1rem;"><span class="accent">Spike</span></h3>
+            <p>0% → 100% → 10% → repeat</p>
+            <p style="color: var(--text-muted);">Tests HPA reaction time. Reveals over-provisioning during scale-down stabilization.</p>
+          </div>
+          <div class="pillar">
+            <h3 style="font-size: 1rem;"><span class="accent">Wave</span></h3>
+            <p>Sinusoidal 20% ↔ 100%</p>
+            <p style="color: var(--text-muted);">Tests stabilization windows. Reveals flapping if windows are too short.</p>
+          </div>
+          <div class="pillar">
+            <h3 style="font-size: 1rem;"><span class="accent">Ramp</span></h3>
+            <p>Linear 0% → 100%</p>
+            <p style="color: var(--text-muted);">Steady-state capacity. Shows sustained scaling behavior under gradual increase.</p>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- SLIDE 9: VPA -->
     <div class="slide" data-notes="<strong>The problem VPA solves:</strong> Choosing the right CPU and memory requests is one of the hardest parts of running Kubernetes. Set them too low and you get OOMKills, throttling, and poor performance. Set them too high and you waste capacity that could serve other workloads.<br><br><strong>How VPA works:</strong><br>1. <strong>Off mode:</strong> VPA observes actual resource usage and generates recommendations — you review before applying<br>2. <strong>Auto mode:</strong> VPA automatically adjusts resource requests and evicts pods to apply new sizes<br><br>Resource bounds (min/max) prevent runaway recommendations. VPA is complementary to HPA — use VPA to right-size individual pods, then HPA to scale the right-sized pods horizontally.">
       <div class="slide-label animate-in">—— Vertical Scaling</div>
       <h2 class="animate-in"><img class="rh-icon small accent" src="https://cdn.jsdelivr.net/npm/@rhds/icons@2.1.0/standard/it-optimization.svg" alt=""> Stop Guessing Resource Requests. <span class="accent">Let the Platform Decide.</span></h2>
@@ -587,7 +643,7 @@
       <div class="source animate-in">VPA complements HPA — right-size first, then scale horizontally</div>
     </div>
 
-    <!-- SLIDE 7: COST OPTIMIZATION -->
+    <!-- SLIDE 10: COST OPTIMIZATION -->
     <div class="slide glow-center" data-notes="<strong>How to calculate your savings:</strong><br><br>1. Run VPA in Off mode across your workloads for 1-2 weeks<br>2. Compare VPA recommendations against current resource requests<br>3. The delta is your over-provisioning waste<br><br>Organizations typically find that 60-70% of pods are over-provisioned by 2-5x. Right-sizing with VPA, then adding HPA for elastic scale-out, typically reduces compute costs by 30-50% while <em>improving</em> reliability.<br><br>The key insight: you don't save money by running fewer pods — you save money by running the right-sized pods and scaling them dynamically.">
       <div class="slide-label animate-in">—— Business Impact</div>
       <h2 class="animate-in"><img class="rh-icon small accent" src="https://cdn.jsdelivr.net/npm/@rhds/icons@2.1.0/standard/dollar-sign-decreasing.svg" alt=""> Right-Sizing and Autoscaling <span class="accent">Reduce Costs While Improving Reliability</span></h2>
@@ -612,7 +668,7 @@
       <p class="subtitle animate-in" style="margin-top: var(--rh-space-xl, 32px); max-width: 800px;">The goal isn't fewer pods — it's the <strong style="color: var(--text-primary);">right-sized pods</strong>, scaled <strong style="color: var(--text-primary);">dynamically</strong> to match real demand.</p>
     </div>
 
-    <!-- SLIDE 8: OPENSHIFT VIRTUALIZATION -->
+    <!-- SLIDE 11: OPENSHIFT VIRTUALIZATION -->
     <div class="slide glow-left" data-notes="<strong>OpenShift Virtualization</strong> (powered by KubeVirt) lets you run virtual machines alongside containers on the same OpenShift cluster. VMs get the same networking (Services, Routes), storage (PVCs), and operational model (GitOps, oc CLI) as pods.<br><br><strong>Key benefits:</strong><br>- Consolidate VM and container infrastructure onto a single platform<br>- Eliminate separate vSphere/hypervisor management overhead<br>- Apply Kubernetes-native observability (Prometheus, OpenTelemetry) to VM workloads<br>- Migrate VMs incrementally — no big-bang replatforming required<br>- Cloud-init bootstrapping for configuration management<br><br><strong>Demo scenarios:</strong><br>- <strong>Distributed tracing</strong> (06a): traces flow from containers into the VM via OpenTelemetry<br>- <strong>Simulated failure</strong> (06b): stop the VM, watch alerts fire, show graceful degradation, restart and recover<br>- <strong>Live migration</strong> (06c): migrate the VM to another node with zero downtime during load">
       <div class="slide-label animate-in">—— OpenShift Virtualization</div>
       <h2 class="animate-in"><img class="rh-icon small accent" src="https://cdn.jsdelivr.net/npm/@rhds/icons@2.1.0/standard/virtual-server.svg" alt=""> Run VMs and Containers on <span class="accent">One Platform</span></h2>
@@ -658,7 +714,7 @@
       </div>
     </div>
 
-    <!-- SLIDE 9: A/B TESTING -->
+    <!-- SLIDE 12: A/B TESTING -->
     <div class="slide" data-notes="<strong>How OpenShift Route weights work:</strong> OpenShift Routes support the 'alternateBackends' field, which lets you split traffic between multiple Services by weight — no service mesh or third-party tool required.<br><br>This is a native platform capability with zero additional infrastructure. Adjust weights at runtime with a single oc command. Combined with autoscaling, both versions scale independently based on their traffic share.<br><br>Use cases: canary deployments, A/B testing, blue-green rollouts, gradual migrations between application versions.">
       <div class="slide-label animate-in">—— Progressive Delivery</div>
       <h2 class="animate-in"><img class="rh-icon small accent" src="https://cdn.jsdelivr.net/npm/@rhds/icons@2.1.0/standard/code-branch.svg" alt=""> A/B Testing and Canary Rollouts <span class="accent">Built Into the Platform</span></h2>
@@ -691,7 +747,7 @@ $ oc set route-backends my-app service-v1=<span class="val">50</span> service-v2
       <div class="source animate-in">Both versions scale independently via HPA based on their traffic share</div>
     </div>
 
-    <!-- SLIDE 10: OBSERVABILITY -->
+    <!-- SLIDE 13: OBSERVABILITY -->
     <div class="slide glow-left" data-notes="<strong>Why observability matters for autoscaling:</strong> Autoscaling without observability is a black box. You need to see why the platform made a scaling decision, how your application responded, and whether the result was correct.<br><br>OpenShift provides all three pillars as supported platform components:<br>- <strong>Metrics:</strong> Built-in cluster monitoring + User Workload Monitoring for application metrics via ServiceMonitors<br>- <strong>Traces:</strong> Tempo Operator for distributed tracing via OpenShift Console<br>- <strong>Logs:</strong> Loki Operator + ClusterLogForwarder for structured log aggregation<br><br>PrometheusRules let you set alerts on autoscaling events — e.g., alert when HPA reaches maxReplicas (capacity ceiling) or when error rates spike during scaling.">
       <div class="slide-label animate-in">—— Observability</div>
       <h2 class="animate-in"><img class="rh-icon small accent" src="https://cdn.jsdelivr.net/npm/@rhds/icons@2.1.0/standard/analysis.svg" alt=""> You Can't Trust Autoscaling Without <span class="accent">Observability</span></h2>
@@ -721,7 +777,7 @@ $ oc set route-backends my-app service-v1=<span class="val">50</span> service-v2
       <div class="source animate-in">All three pillars are supported OpenShift platform components — no third-party tools required</div>
     </div>
 
-    <!-- SLIDE 11: PUTTING IT ALL TOGETHER -->
+    <!-- SLIDE 14: PUTTING IT ALL TOGETHER -->
     <div class="slide glow-center" data-notes="<strong>Recommended adoption path:</strong><br><br>1. <strong>Start with VPA in Off mode</strong> — get right-sizing recommendations for your existing workloads without changing anything<br>2. <strong>Apply VPA recommendations</strong> — update resource requests based on observed usage<br>3. <strong>Add HPA for elastic workloads</strong> — start with CPU-based scaling for stateless services<br>4. <strong>Graduate to custom metrics</strong> — identify the real business signal for each service and scale on that<br>5. <strong>Consolidate VMs</strong> — bring virtual machines onto the same platform with OpenShift Virtualization<br>6. <strong>Instrument observability</strong> — ensure metrics, traces, and logs give you confidence in every scaling decision<br><br>You don't need to do everything at once. Each step delivers independent value.">
       <div class="slide-label animate-in">—— Putting It Together</div>
       <h2 class="animate-in"><img class="rh-icon small accent" src="https://cdn.jsdelivr.net/npm/@rhds/icons@2.1.0/standard/progression.svg" alt=""> A Practical Path to <span class="accent">Intelligent Autoscaling</span></h2>
@@ -760,7 +816,7 @@ $ oc set route-backends my-app service-v1=<span class="val">50</span> service-v2
       <div class="source animate-in">Each step delivers independent value — you don't need to do everything at once</div>
     </div>
 
-    <!-- SLIDE 12: KEY TAKEAWAYS -->
+    <!-- SLIDE 15: KEY TAKEAWAYS -->
     <div class="slide" data-notes="<strong>Summary:</strong> OpenShift provides a complete autoscaling toolkit — HPA for horizontal scaling, VPA for vertical right-sizing, and OpenShift Virtualization for bringing VMs into the same managed ecosystem. Combined with built-in observability (Prometheus, Tempo, Loki), you get an intelligent, self-adjusting platform that reduces cost and improves reliability simultaneously.">
       <div class="slide-label animate-in">—— Key Takeaways</div>
       <h2 class="animate-in"><img class="rh-icon small accent" src="https://cdn.jsdelivr.net/npm/@rhds/icons@2.1.0/standard/checklist.svg" alt=""> Intelligent Autoscaling on <span class="accent">OpenShift</span></h2>
@@ -775,30 +831,30 @@ $ oc set route-backends my-app service-v1=<span class="val">50</span> service-v2
       </div>
     </div>
 
-    <!-- SLIDE 13: LIVE DEMO CTA -->
-    <div class="slide glow-strong" data-notes="<strong>What the demo covers:</strong> A live e-commerce application with 6 microservices demonstrating autoscaling in real time — CPU-based HPA, memory-based HPA, and VPA right-sizing. Includes OpenShift Virtualization (payment service in a VM), A/B testing with Route weights, and full observability with OpenShift Console dashboards, distributed traces, and structured logs.">
+    <!-- SLIDE 16: LIVE DEMO CTA -->
+    <div class="slide glow-strong" data-notes="<strong>Demo flow:</strong><br>- <strong>Act 1:</strong> The Undersized Deployment — show the starting state with capped HPAs<br>- <strong>Act 2:</strong> HPA Capacity Analysis — run load profiles (step → spike → wave), watch scaling behavior in /dashboard/analysis, discuss capacity planning insights<br>- <strong>Act 3:</strong> Grafana dashboard — show the same analysis in the OCP platform tools<br>- <strong>Optional modules:</strong> VPA right-sizing, A/B testing, VM scenarios (tracing, failure, migration)<br><br>Run: ./scripts/03-capacity-analysis.sh for the guided flow">
       <div class="slide-label animate-in">—— See It In Action</div>
       <h2 class="animate-in">Let's See <span class="accent">Autoscaling in Action</span></h2>
       <div class="content-body animate-in">
         <p style="font-size: var(--rh-font-size-body-text-xl, 1.25rem); color: var(--text-primary); max-width: 700px;">We'll deploy a live microservices application, drive real traffic, and watch OpenShift scale, right-size, and balance — automatically.</p>
         <div style="display: flex; gap: var(--rh-space-md, 16px); flex-wrap: wrap; margin-top: var(--rh-space-md, 16px);">
           <div class="pillar" style="flex: 1; min-width: 200px;">
-            <h3 style="font-size: 1rem;"><span class="accent">Watch HPA</span> react to load</h3>
-            <p>Pods scale from 1 to many as traffic surges, driven by CPU and memory utilization</p>
+            <h3 style="font-size: 1rem;"><span class="accent">Act 1:</span> Undersized Deploy</h3>
+            <p>See the starting state — all services running at 1 replica with HPAs capped</p>
           </div>
           <div class="pillar" style="flex: 1; min-width: 200px;">
-            <h3 style="font-size: 1rem;"><span class="accent">Watch VPA</span> right-size pods</h3>
-            <p>See undersized pods get data-driven recommendations and automatic resource adjustment</p>
+            <h3 style="font-size: 1rem;"><span class="accent">Act 2:</span> HPA Analysis</h3>
+            <p>Run load profiles (step, spike, wave) and watch scaling behavior in real-time charts</p>
           </div>
           <div class="pillar" style="flex: 1; min-width: 200px;">
-            <h3 style="font-size: 1rem;"><span class="accent">Watch traces</span> span VM boundaries</h3>
-            <p>Distributed traces flow seamlessly from containers to a KubeVirt VM and back</p>
+            <h3 style="font-size: 1rem;"><span class="accent">Act 3:</span> Grafana + Optional</h3>
+            <p>Deep-dive in Grafana dashboards, then explore VPA, VMs, or A/B testing</p>
           </div>
         </div>
       </div>
     </div>
 
-    <!-- SLIDE 14: THANK YOU -->
+    <!-- SLIDE 17: THANK YOU -->
     <div class="slide thank-you-slide glow-strong" data-notes="<strong>Resources:</strong><br>- OpenShift HPA docs: https://docs.openshift.com/container-platform/latest/nodes/pods/nodes-pods-autoscaling.html<br>- VPA docs: https://docs.openshift.com/container-platform/latest/nodes/pods/nodes-pods-vertical-autoscaler.html<br>- OpenShift Virtualization: https://docs.openshift.com/container-platform/latest/virt/about_virt/about-virt.html<br>- Custom Metrics Autoscaler: https://docs.openshift.com/container-platform/latest/nodes/cma/nodes-cma-autoscaling-custom.html">
       <h1 class="animate-in">Thank <span class="accent">You</span></h1>
       <p class="subtitle animate-in" style="text-align: center; max-width: 100%;">Intelligent Autoscaling on Red Hat OpenShift</p>
@@ -816,7 +872,7 @@ $ oc set route-backends my-app service-v1=<span class="val">50</span> service-v2
 
   <div class="controls">
     <div class="nav-hint">&larr; &rarr; or click to navigate &middot; N for notes</div>
-    <div class="progress"><span class="current">1</span> / <span class="total">14</span></div>
+    <div class="progress"><span class="current">1</span> / <span class="total">17</span></div>
   </div>
 
   <div class="notes-panel"></div>
