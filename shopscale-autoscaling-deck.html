@@ -554,7 +554,7 @@
     <!-- SLIDE 6: HPA AS DIAGNOSTIC TOOL -->
     <div class="slide glow-center" data-notes="<strong>Key insight:</strong> HPA scaling patterns are diagnostic — they reveal your application's workload characteristics. CPU-bound services (web-frontend, product-catalog) scale linearly with request rate. Memory-bound services (order-service) exhibit 'sticky' scaling — memory doesn't release as fast as CPU, so scale-down is delayed.<br><br><strong>What to show the customer:</strong> Open the /dashboard/analysis page and point out the time-to-first-scale metric for each HPA. CPU-based HPAs scale within seconds of threshold crossing. Memory-based HPAs may take longer because memory metrics update less frequently.<br><br>The provisioning ratio (current utilization / target) tells you whether pods are right-sized: below 0.5 means over-provisioned, above 0.9 means under-provisioned.">
       <div class="slide-label animate-in">—— Capacity Planning</div>
-      <h2 class="animate-in"><img class="rh-icon small accent" src="https://cdn.jsdelivr.net/npm/@rhds/icons@2.1.0/standard/trend-up.svg" alt=""> Understanding Workload Characteristics <span class="accent">Through HPA</span></h2>
+      <h2 class="animate-in"><img class="rh-icon small accent" src="https://cdn.jsdelivr.net/npm/@rhds/icons@2.1.0/standard/graph-line-up.svg" alt=""> Understanding Workload Characteristics <span class="accent">Through HPA</span></h2>
       <div class="content-body animate-in">
         <p style="font-size: var(--rh-font-size-body-text-lg, 1.125rem); color: var(--text-secondary); margin-bottom: var(--rh-space-lg, 24px); max-width: 800px;">HPA scaling patterns are a diagnostic tool for capacity planning — not just a reactive mechanism.</p>
         <div style="display: grid; grid-template-columns: 1fr 1fr 1fr; gap: var(--rh-space-md, 16px);">
@@ -580,7 +580,7 @@
     <!-- SLIDE 7: LOAD PROFILES -->
     <div class="slide" data-notes="<strong>Which profile for which question:</strong><br><br>- <strong>Step:</strong> 'What's my scaling threshold?' — clean staircase makes it easy to identify the exact point where each HPA triggers<br>- <strong>Spike:</strong> 'How fast can we react?' — tests HPA reaction time and reveals over-provisioning cost during scale-down<br>- <strong>Wave:</strong> 'Are our stabilization windows tuned?' — oscillating traffic reveals flapping if windows are too short<br>- <strong>Ramp:</strong> 'What's our steady-state capacity?' — gradual increase shows sustained scaling behavior<br><br>Run these via the Analysis dashboard (/dashboard/analysis) or via ./scripts/03-capacity-analysis.sh for a guided walkthrough.">
       <div class="slide-label animate-in">—— Load Profiles</div>
-      <h2 class="animate-in"><img class="rh-icon small accent" src="https://cdn.jsdelivr.net/npm/@rhds/icons@2.1.0/standard/process-automation.svg" alt=""> Load Profiles Reveal <span class="accent">Scaling Behavior</span></h2>
+      <h2 class="animate-in"><img class="rh-icon small accent" src="https://cdn.jsdelivr.net/npm/@rhds/icons@2.1.0/standard/automation.svg" alt=""> Load Profiles Reveal <span class="accent">Scaling Behavior</span></h2>
       <div class="content-body animate-in">
         <div style="display: grid; grid-template-columns: 1fr 1fr; gap: var(--rh-space-md, 16px);">
           <div class="pillar">

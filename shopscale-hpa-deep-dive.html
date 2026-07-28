@@ -524,7 +524,7 @@
     <!-- SLIDE 6: LOAD PROFILES -->
     <div class="slide glow-center" data-notes="<strong>Which profile for which customer question:</strong><br><br>- <strong>Step:</strong> 'What's my scaling threshold?' — clean staircase makes it trivial to identify exactly when each HPA triggers. Start here for every demo.<br>- <strong>Spike:</strong> 'How fast can we react to a traffic surge?' — measures time-to-first-scale and shows the stabilization window cost<br>- <strong>Wave:</strong> 'Are our stabilization windows tuned right?' — oscillating traffic reveals if windows are too short (flapping) or too long (waste)<br>- <strong>Ramp:</strong> 'What's our max capacity?' — steady linear increase to find the ceiling<br><br>Run these via the Analysis dashboard buttons or via: ./scripts/03-capacity-analysis.sh">
       <div class="slide-label animate-in">—— Load Profiling</div>
-      <h2 class="animate-in"><img class="rh-icon small accent" src="https://cdn.jsdelivr.net/npm/@rhds/icons@2.1.0/standard/process-automation.svg" alt=""> Four Load Profiles Reveal <span class="accent">Scaling Behavior</span></h2>
+      <h2 class="animate-in"><img class="rh-icon small accent" src="https://cdn.jsdelivr.net/npm/@rhds/icons@2.1.0/standard/automation.svg" alt=""> Four Load Profiles Reveal <span class="accent">Scaling Behavior</span></h2>
       <p class="subtitle animate-in">Each profile asks a different question about your workload. Run them sequentially for a complete picture.</p>
       <div class="four-stats animate-in">
         <div class="stat-card">
@@ -597,7 +597,7 @@
     <!-- SLIDE 8: SPIKE AND WAVE -->
     <div class="slide glow-left" data-notes="<strong>Demo action for spike:</strong> Click 'Spike' on /dashboard/analysis. Watch the sudden scale-up, then watch what happens when traffic drops — pods stay up for 5 minutes (default stabilization window).<br><br><strong>The cost calculation:</strong> During stabilization, you're paying for pods that aren't serving traffic. For a service with 500m CPU request, 5 extra pods × 5 minutes = ~2.5 CPU-minutes wasted. Multiply by hourly cost and frequency of spikes to estimate the annual cost of your stabilization window.<br><br><strong>Demo action for wave:</strong> Click 'Wave'. If the HPA replica count oscillates (1→3→1→3), your stabilization window is too short — the HPA is chasing every oscillation. If it stays steady at 3, the window is correctly preventing thrashing.<br><br><strong>Customer question:</strong> 'Can we change the stabilization window?' Yes: spec.behavior.scaleDown.stabilizationWindowSeconds. Default is 300s (5 min). Shorter windows recover faster but risk flapping. The wave profile helps you find the right balance.">
       <div class="slide-label animate-in">—— Advanced Profiles</div>
-      <h2 class="animate-in"><img class="rh-icon small accent" src="https://cdn.jsdelivr.net/npm/@rhds/icons@2.1.0/standard/trend-up.svg" alt=""> Spike &amp; Wave Reveal <span class="accent">Dynamic Behavior</span></h2>
+      <h2 class="animate-in"><img class="rh-icon small accent" src="https://cdn.jsdelivr.net/npm/@rhds/icons@2.1.0/standard/graph-line-up.svg" alt=""> Spike &amp; Wave Reveal <span class="accent">Dynamic Behavior</span></h2>
       <div class="two-col animate-in">
         <div class="col">
           <h3 style="font-size: 1.125rem;">Spike: Reaction &amp; Recovery</h3>
