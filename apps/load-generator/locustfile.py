@@ -65,7 +65,7 @@ class ShopLoadShape(LoadTestShape):
         run_time = self.get_run_time()
 
         if self.profile == "ramp":
-            return None
+            return (self.target_users, self.spawn_rate)
 
         if self.profile == "spike":
             cycle = 180
