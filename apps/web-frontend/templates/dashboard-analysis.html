@@ -200,25 +200,6 @@
         });
     }
 
-    function parseCpu(val) {
-        if (!val) return 0;
-        val = String(val);
-        if (val.endsWith('n')) return parseFloat(val) / 1e6;
-        if (val.endsWith('u')) return parseFloat(val) / 1e3;
-        if (val.endsWith('m')) return parseFloat(val);
-        return parseFloat(val) * 1000;
-    }
-
-    function parseMemory(val) {
-        if (!val) return 0;
-        val = String(val);
-        if (val.endsWith('Ki')) return parseFloat(val) / 1024;
-        if (val.endsWith('Mi')) return parseFloat(val);
-        if (val.endsWith('Gi')) return parseFloat(val) * 1024;
-        if (val.endsWith('k')) return parseFloat(val) / 1024;
-        return parseFloat(val) / (1024 * 1024);
-    }
-
     function getHpaUtilization(hpa) {
         if (!hpa.current_metrics) return null;
         for (const m of hpa.current_metrics) {
@@ -333,7 +314,7 @@
                     </div>
                     <div>
                         <div class="detail">Peak Utilization</div>
-                        <div class="value blue" style="font-size:18px">${state.peakUtil}%</div>
+                        <div class="value blue" style="font-size:18px">${state.peakUtil.toFixed(1)}%</div>
                     </div>
                 </div>
             </div>`;
