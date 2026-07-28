@@ -15,6 +15,10 @@
         .header h1 { font-size: 22px; color: white; }
         .header a { color: rgba(255,255,255,0.8); text-decoration: none; font-size: 13px; border: 1px solid rgba(255,255,255,0.3); padding: 4px 12px; border-radius: 4px; }
         .header a:hover { background: rgba(255,255,255,0.1); }
+        .tab-bar { background: #1a1a1a; border-bottom: 1px solid #333; display: flex; padding: 0 24px; }
+        .tab-bar a { color: #888; text-decoration: none; padding: 10px 20px; font-size: 13px; font-weight: 500; border-bottom: 2px solid transparent; transition: all 0.2s; }
+        .tab-bar a:hover { color: #e0e0e0; }
+        .tab-bar a.active { color: #73BCF7; border-bottom-color: #0066CC; }
         .content { max-width: 900px; margin: 0 auto; padding: 32px 24px; }
         h2 { color: #73BCF7; font-size: 20px; margin: 32px 0 12px 0; padding-bottom: 6px; border-bottom: 2px solid #333; }
         h2:first-of-type { margin-top: 0; }
@@ -59,6 +63,12 @@
     <div class="header">
         <h1>Dashboard Guide</h1>
         <a href="/dashboard">Back to Dashboard</a>
+    </div>
+    <div class="tab-bar">
+        <a href="/dashboard">Live View</a>
+        <a href="/dashboard/analysis">Scaling Analysis</a>
+        <a href="/dashboard/observability">Observability Guide</a>
+        <a href="/dashboard/help" class="active">Help</a>
     </div>
 
     <div class="content">

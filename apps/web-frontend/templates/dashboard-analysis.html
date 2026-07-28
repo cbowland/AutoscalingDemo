@@ -1,0 +1,404 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ShopScale - Scaling Analysis</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chartjs-plugin-annotation"></script>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { font-family: 'Red Hat Display', 'Segoe UI', Arial, sans-serif; background: #151515; color: #e0e0e0; }
+        .header {
+            background: linear-gradient(135deg, #0066CC 0%, #004080 100%);
+            padding: 16px 24px;
+            display: flex; justify-content: space-between; align-items: center;
+        }
+        .header h1 { font-size: 22px; color: white; }
+        .header .meta { color: rgba(255,255,255,0.7); font-size: 13px; }
+        .header .status-dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: #3E8635; margin-right: 6px; animation: pulse 2s infinite; }
+        @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.4; } }
+        .tab-bar { background: #1a1a1a; border-bottom: 1px solid #333; display: flex; padding: 0 24px; }
+        .tab-bar a { color: #888; text-decoration: none; padding: 10px 20px; font-size: 13px; font-weight: 500; border-bottom: 2px solid transparent; transition: all 0.2s; }
+        .tab-bar a:hover { color: #e0e0e0; }
+        .tab-bar a.active { color: #73BCF7; border-bottom-color: #0066CC; }
+
+        .controls { padding: 16px 24px; background: #1a1a1a; border-bottom: 1px solid #333; display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+        .controls button { padding: 8px 20px; border: 1px solid #444; border-radius: 4px; background: #252525; color: #e0e0e0; font-size: 13px; cursor: pointer; font-family: inherit; transition: all 0.2s; }
+        .controls button:hover { background: #333; }
+        .controls button.active { background: #0066CC; border-color: #0066CC; color: white; }
+        .controls button.stop { border-color: #C9190B; color: #C9190B; }
+        .controls button.stop:hover { background: #C9190B; color: white; }
+        .controls label { color: #888; font-size: 13px; }
+        .controls input[type="number"] { width: 80px; padding: 6px 10px; border: 1px solid #444; border-radius: 4px; background: #252525; color: #e0e0e0; font-size: 13px; font-family: inherit; }
+        .load-status { padding: 8px 24px; background: #1e1e1e; font-size: 13px; color: #888; display: flex; gap: 24px; }
+        .load-status .active-profile { color: #73BCF7; font-weight: 600; }
+
+        .content { padding: 20px 24px; overflow-y: auto; height: calc(100vh - 160px); }
+        .chart-panel { background: #1e1e1e; border-radius: 8px; padding: 20px; margin-bottom: 20px; }
+        .chart-panel h3 { font-size: 14px; text-transform: uppercase; letter-spacing: 1px; color: #888; margin-bottom: 12px; }
+        .chart-container { position: relative; height: 250px; }
+
+        .analysis-panel { background: #1e1e1e; border-radius: 8px; padding: 20px; margin-bottom: 20px; }
+        .analysis-panel h3 { font-size: 14px; text-transform: uppercase; letter-spacing: 1px; color: #888; margin-bottom: 16px; }
+        .analysis-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 16px; }
+        .analysis-card { background: #252525; border-radius: 6px; padding: 16px; }
+        .analysis-card .label { font-size: 11px; text-transform: uppercase; letter-spacing: 1px; color: #888; margin-bottom: 4px; }
+        .analysis-card .value { font-size: 24px; font-weight: 600; }
+        .analysis-card .detail { font-size: 12px; color: #888; margin-top: 4px; }
+        .green { color: #3E8635; }
+        .amber { color: #F0AB00; }
+        .red { color: #C9190B; }
+        .blue { color: #73BCF7; }
+
+        #error-banner { display: none; background: #C9190B; color: white; padding: 8px 24px; font-size: 13px; text-align: center; }
+    </style>
+</head>
+<body>
+    <div class="header">
+        <div>
+            <span class="status-dot" id="status-dot"></span>
+            <h1 style="display:inline">ShopScale Scaling Analysis</h1>
+        </div>
+        <div class="meta">
+            <span id="last-update"></span>
+        </div>
+    </div>
+    <div class="tab-bar">
+        <a href="/dashboard">Live View</a>
+        <a href="/dashboard/analysis" class="active">Scaling Analysis</a>
+        <a href="/dashboard/observability">Observability Guide</a>
+        <a href="/dashboard/help">Help</a>
+    </div>
+    <div class="controls">
+        <button onclick="setProfile('ramp')" id="btn-ramp">Ramp</button>
+        <button onclick="setProfile('spike')" id="btn-spike">Spike</button>
+        <button onclick="setProfile('wave')" id="btn-wave">Wave</button>
+        <button onclick="setProfile('step')" id="btn-step">Step</button>
+        <button onclick="setProfile('stop')" class="stop" id="btn-stop">Stop</button>
+        <label>Users: <input type="number" id="user-count" value="100" min="1" max="500"></label>
+    </div>
+    <div class="load-status" id="load-status">
+        <span>Profile: <span class="active-profile" id="current-profile">--</span></span>
+        <span>Users: <span id="current-users">--</span></span>
+        <span>Status: <span id="load-active">--</span></span>
+    </div>
+    <div id="error-banner">Unable to connect to cluster API</div>
+    <div class="content">
+        <div class="chart-panel">
+            <h3>HPA Replicas & Utilization</h3>
+            <div id="hpa-charts"></div>
+        </div>
+        <div class="chart-panel">
+            <h3>Request Rate & Latency</h3>
+            <div class="chart-container">
+                <canvas id="traffic-chart"></canvas>
+            </div>
+        </div>
+        <div class="analysis-panel">
+            <h3>Scaling Analysis Summary</h3>
+            <div class="analysis-grid" id="analysis-grid"></div>
+        </div>
+    </div>
+
+    <script>
+    const HPA_NAMES = ['web-frontend-v1', 'product-catalog', 'order-service'];
+    const HPA_TARGETS = {'web-frontend-v1': 50, 'product-catalog': 50, 'order-service': 60};
+    const SERVICE_COLORS = {
+        'web-frontend': '#0066CC',
+        'product-catalog': '#3E8635',
+        'cart-service': '#F0AB00',
+        'order-service': '#C9190B',
+        'payment-gateway': '#6753AC',
+    };
+    const MAX_POINTS = 360;
+
+    const history = { timestamps: [] };
+    HPA_NAMES.forEach(name => {
+        history[name] = { current: [], desired: [], utilization: [] };
+    });
+    const trafficHistory = {};
+    Object.keys(SERVICE_COLORS).forEach(svc => {
+        trafficHistory[svc] = { rps: [], p95: [] };
+    });
+
+    let hpaCharts = {};
+    let trafficChart = null;
+    let analysisState = {};
+    HPA_NAMES.forEach(name => {
+        analysisState[name] = { firstExceed: null, firstScale: null, peakUtil: 0 };
+    });
+
+    function initHpaCharts() {
+        const container = document.getElementById('hpa-charts');
+        HPA_NAMES.forEach(name => {
+            const div = document.createElement('div');
+            div.className = 'chart-container';
+            div.style.marginBottom = '12px';
+            const canvas = document.createElement('canvas');
+            canvas.id = 'hpa-' + name;
+            div.appendChild(canvas);
+            container.appendChild(div);
+
+            const target = HPA_TARGETS[name];
+            hpaCharts[name] = new Chart(canvas, {
+                type: 'line',
+                data: {
+                    labels: [],
+                    datasets: [
+                        { label: 'Current Replicas', data: [], borderColor: '#0066CC', backgroundColor: 'rgba(0,102,204,0.1)', yAxisID: 'y', fill: true, tension: 0.2 },
+                        { label: 'Desired Replicas', data: [], borderColor: '#F0AB00', borderDash: [5,3], yAxisID: 'y', fill: false, tension: 0.2 },
+                        { label: 'Utilization %', data: [], borderColor: '#3E8635', yAxisID: 'y1', fill: false, tension: 0.2 },
+                    ]
+                },
+                options: {
+                    responsive: true, maintainAspectRatio: false,
+                    plugins: {
+                        title: { display: true, text: name, color: '#e0e0e0', font: { size: 13 } },
+                        legend: { labels: { color: '#888', boxWidth: 12, font: { size: 11 } } },
+                        annotation: {
+                            annotations: {
+                                targetLine: {
+                                    type: 'line', yMin: target, yMax: target, yScaleID: 'y1',
+                                    borderColor: 'rgba(201,25,11,0.5)', borderDash: [6,3], borderWidth: 1,
+                                    label: { display: true, content: target + '% target', position: 'end', backgroundColor: 'rgba(201,25,11,0.7)', font: { size: 10 } }
+                                }
+                            }
+                        }
+                    },
+                    scales: {
+                        x: { ticks: { color: '#666', maxTicksLimit: 8, font: { size: 10 } }, grid: { color: '#2a2a2a' } },
+                        y: { type: 'linear', position: 'left', title: { display: true, text: 'Replicas', color: '#888' }, ticks: { color: '#888', stepSize: 1 }, grid: { color: '#2a2a2a' }, min: 0 },
+                        y1: { type: 'linear', position: 'right', title: { display: true, text: 'Utilization %', color: '#888' }, ticks: { color: '#888' }, grid: { display: false }, min: 0 },
+                    }
+                }
+            });
+        });
+    }
+
+    function initTrafficChart() {
+        const canvas = document.getElementById('traffic-chart');
+        const datasets = [];
+        Object.keys(SERVICE_COLORS).forEach(svc => {
+            datasets.push({ label: svc + ' RPS', data: [], borderColor: SERVICE_COLORS[svc], yAxisID: 'y', fill: false, tension: 0.2 });
+        });
+        Object.keys(SERVICE_COLORS).forEach(svc => {
+            datasets.push({ label: svc + ' p95 ms', data: [], borderColor: SERVICE_COLORS[svc], borderDash: [4,2], yAxisID: 'y1', fill: false, tension: 0.2, hidden: true });
+        });
+        trafficChart = new Chart(canvas, {
+            type: 'line',
+            data: { labels: [], datasets: datasets },
+            options: {
+                responsive: true, maintainAspectRatio: false,
+                plugins: { legend: { labels: { color: '#888', boxWidth: 12, font: { size: 11 } } } },
+                scales: {
+                    x: { ticks: { color: '#666', maxTicksLimit: 8, font: { size: 10 } }, grid: { color: '#2a2a2a' } },
+                    y: { type: 'linear', position: 'left', title: { display: true, text: 'Requests/sec', color: '#888' }, ticks: { color: '#888' }, grid: { color: '#2a2a2a' }, min: 0 },
+                    y1: { type: 'linear', position: 'right', title: { display: true, text: 'Latency (ms)', color: '#888' }, ticks: { color: '#888' }, grid: { display: false }, min: 0 },
+                }
+            }
+        });
+    }
+
+    function parseCpu(val) {
+        if (!val) return 0;
+        val = String(val);
+        if (val.endsWith('n')) return parseFloat(val) / 1e6;
+        if (val.endsWith('u')) return parseFloat(val) / 1e3;
+        if (val.endsWith('m')) return parseFloat(val);
+        return parseFloat(val) * 1000;
+    }
+
+    function parseMemory(val) {
+        if (!val) return 0;
+        val = String(val);
+        if (val.endsWith('Ki')) return parseFloat(val) / 1024;
+        if (val.endsWith('Mi')) return parseFloat(val);
+        if (val.endsWith('Gi')) return parseFloat(val) * 1024;
+        if (val.endsWith('k')) return parseFloat(val) / 1024;
+        return parseFloat(val) / (1024 * 1024);
+    }
+
+    function getHpaUtilization(hpa) {
+        if (!hpa.current_metrics) return null;
+        for (const m of hpa.current_metrics) {
+            if (m.current_average_utilization !== undefined && m.current_average_utilization !== null) {
+                return m.current_average_utilization;
+            }
+        }
+        return null;
+    }
+
+    function updateCharts(clusterData, metricsData) {
+        const now = new Date().toLocaleTimeString();
+        history.timestamps.push(now);
+        if (history.timestamps.length > MAX_POINTS) history.timestamps.shift();
+
+        const hpaMap = {};
+        if (clusterData.hpas) {
+            clusterData.hpas.forEach(h => { hpaMap[h.name] = h; });
+        }
+
+        HPA_NAMES.forEach(name => {
+            const hpa = hpaMap[name];
+            const h = history[name];
+            h.current.push(hpa ? hpa.current_replicas : 0);
+            h.desired.push(hpa ? hpa.desired_replicas : 0);
+            const util = hpa ? getHpaUtilization(hpa) : null;
+            h.utilization.push(util !== null ? util : 0);
+            if (h.current.length > MAX_POINTS) { h.current.shift(); h.desired.shift(); h.utilization.shift(); }
+
+            if (util !== null) {
+                const target = HPA_TARGETS[name];
+                const state = analysisState[name];
+                if (util > state.peakUtil) state.peakUtil = util;
+                if (util > target && !state.firstExceed) state.firstExceed = Date.now();
+                if (hpa && hpa.desired_replicas > hpa.current_replicas && state.firstExceed && !state.firstScale) {
+                    state.firstScale = Date.now();
+                }
+            }
+
+            const chart = hpaCharts[name];
+            if (chart) {
+                chart.data.labels = [...history.timestamps];
+                chart.data.datasets[0].data = [...h.current];
+                chart.data.datasets[1].data = [...h.desired];
+                chart.data.datasets[2].data = [...h.utilization];
+                chart.update('none');
+            }
+        });
+
+        if (metricsData && metricsData.services) {
+            Object.keys(SERVICE_COLORS).forEach(svc => {
+                const svcData = metricsData.services[svc] || {};
+                trafficHistory[svc].rps.push(svcData.rps || 0);
+                trafficHistory[svc].p95.push(svcData.p95_latency_ms || 0);
+                if (trafficHistory[svc].rps.length > MAX_POINTS) { trafficHistory[svc].rps.shift(); trafficHistory[svc].p95.shift(); }
+            });
+        }
+
+        if (trafficChart) {
+            trafficChart.data.labels = [...history.timestamps];
+            const svcs = Object.keys(SERVICE_COLORS);
+            svcs.forEach((svc, i) => {
+                trafficChart.data.datasets[i].data = [...trafficHistory[svc].rps];
+                trafficChart.data.datasets[i + svcs.length].data = [...trafficHistory[svc].p95];
+            });
+            trafficChart.update('none');
+        }
+
+        updateAnalysisSummary(hpaMap);
+    }
+
+    function updateAnalysisSummary(hpaMap) {
+        const grid = document.getElementById('analysis-grid');
+        let html = '';
+
+        HPA_NAMES.forEach(name => {
+            const state = analysisState[name];
+            const hpa = hpaMap[name];
+            const target = HPA_TARGETS[name];
+            const util = hpa ? getHpaUtilization(hpa) : null;
+
+            let ttsText = '--';
+            let ttsClass = '';
+            if (state.firstExceed && state.firstScale) {
+                const delta = ((state.firstScale - state.firstExceed) / 1000).toFixed(0);
+                ttsText = delta + 's';
+                ttsClass = delta < 30 ? 'green' : delta < 60 ? 'amber' : 'red';
+            } else if (state.firstExceed) {
+                ttsText = 'Waiting...';
+                ttsClass = 'amber';
+            }
+
+            let ratioText = '--';
+            let ratioClass = '';
+            if (util !== null && target > 0) {
+                const ratio = util / target;
+                ratioText = ratio.toFixed(2);
+                ratioClass = ratio < 0.5 ? 'amber' : ratio <= 0.9 ? 'green' : 'red';
+            }
+
+            html += `
+            <div class="analysis-card">
+                <div class="label">${name}</div>
+                <div style="display:grid; grid-template-columns: 1fr 1fr 1fr; gap: 12px; margin-top: 8px;">
+                    <div>
+                        <div class="detail">Time to Scale</div>
+                        <div class="value ${ttsClass}" style="font-size:18px">${ttsText}</div>
+                    </div>
+                    <div>
+                        <div class="detail">Provisioning Ratio</div>
+                        <div class="value ${ratioClass}" style="font-size:18px">${ratioText}</div>
+                    </div>
+                    <div>
+                        <div class="detail">Peak Utilization</div>
+                        <div class="value blue" style="font-size:18px">${state.peakUtil}%</div>
+                    </div>
+                </div>
+            </div>`;
+        });
+
+        grid.innerHTML = html;
+    }
+
+    async function setProfile(name) {
+        const users = parseInt(document.getElementById('user-count').value) || 100;
+        try {
+            await fetch('/api/load-profile', {
+                method: 'POST',
+                headers: {'Content-Type': 'application/json'},
+                body: JSON.stringify({profile: name, users: users}),
+            });
+            pollLoadStatus();
+        } catch (e) {
+            console.error('Failed to set profile:', e);
+        }
+    }
+
+    async function pollLoadStatus() {
+        try {
+            const resp = await fetch('/api/load-profile');
+            const data = await resp.json();
+            document.getElementById('current-profile').textContent = data.profile || '--';
+            document.getElementById('current-users').textContent = data.users || '--';
+            document.getElementById('load-active').textContent = data.active ? 'Running' : 'Stopped';
+            document.getElementById('load-active').className = data.active ? 'green' : 'red';
+
+            document.querySelectorAll('.controls button').forEach(b => b.classList.remove('active'));
+            const activeBtn = document.getElementById('btn-' + data.profile);
+            if (activeBtn && data.active) activeBtn.classList.add('active');
+        } catch (e) {
+            console.error('Failed to get load status:', e);
+        }
+    }
+
+    async function poll() {
+        try {
+            const [statusResp, metricsResp] = await Promise.all([
+                fetch('/api/cluster-status'),
+                fetch('/api/service-metrics'),
+            ]);
+            const statusData = await statusResp.json();
+            let metricsData = null;
+            if (metricsResp.ok) metricsData = await metricsResp.json();
+
+            document.getElementById('error-banner').style.display = 'none';
+            document.getElementById('status-dot').style.background = '#3E8635';
+            document.getElementById('last-update').textContent = 'Updated: ' + new Date().toLocaleTimeString();
+
+            updateCharts(statusData, metricsData);
+        } catch (e) {
+            document.getElementById('error-banner').style.display = 'block';
+            document.getElementById('status-dot').style.background = '#C9190B';
+        }
+        pollLoadStatus();
+    }
+
+    initHpaCharts();
+    initTrafficChart();
+    poll();
+    setInterval(poll, 5000);
+    </script>
+</body>
+</html>

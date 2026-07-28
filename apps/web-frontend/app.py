@@ -126,6 +126,10 @@ def dashboard_help():
 def observability_guide():
     return render_template('observability-guide.html')
 
+@app.route('/dashboard/analysis')
+def dashboard_analysis():
+    return render_template('dashboard-analysis.html', version=VERSION)
+
 
 @app.route('/api/cluster-status')
 def cluster_status():
