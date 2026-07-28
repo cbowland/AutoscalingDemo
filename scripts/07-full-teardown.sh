@@ -70,7 +70,7 @@ info "Deleting LokiStack..."
 oc delete lokistack logging-loki -n openshift-logging --timeout=120s 2>/dev/null || true
 
 info "Deleting MinIO..."
-oc delete job minio-create-bucket -n openshift-logging 2>/dev/null || true
+oc delete job minio-create-buckets -n openshift-logging 2>/dev/null || true
 oc delete deployment minio -n openshift-logging 2>/dev/null || true
 oc delete service minio -n openshift-logging 2>/dev/null || true
 oc delete pvc minio-data -n openshift-logging 2>/dev/null || true

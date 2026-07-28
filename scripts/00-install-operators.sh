@@ -325,35 +325,40 @@ EOF
 info "Waiting for MinIO to be ready..."
 oc wait --for=condition=available deployment/minio -n openshift-logging --timeout=120s 2>/dev/null || warn "MinIO may still be starting"
 
-# Create the loki-logs bucket via a Job using the MinIO client
-info "Creating loki-logs bucket..."
-oc delete job minio-create-bucket -n openshift-logging 2>/dev/null || true
+# Create S3 buckets via a Job using the MinIO client
+info "Creating S3 buckets (loki-logs, tempo-traces)..."
+oc delete job minio-create-buckets -n openshift-logging 2>/dev/null || true
 oc apply -f - <<'EOF'
 apiVersion: batch/v1
 kind: Job
 metadata:
-  name: minio-create-bucket
+  name: minio-create-buckets
   namespace: openshift-logging
 spec:
-  backoffLimit: 3
-  ttlSecondsAfterFinished: 300
+  backoffLimit: 5
+  ttlSecondsAfterFinished: 600
   template:
     spec:
       restartPolicy: Never
       containers:
       - name: mc
         image: quay.io/minio/mc:latest
+        env:
+        - name: MC_CONFIG_DIR
+          value: /tmp/.mc
         command:
         - /bin/sh
         - -c
         - |
+          set -e
           mc alias set local http://minio.openshift-logging.svc:9000 minioadmin minioadmin
           mc mb local/loki-logs --ignore-existing
-          mc anonymous set download local/loki-logs
           mc mb local/tempo-traces --ignore-existing
+          echo "Buckets created successfully"
+          mc ls local/
 EOF
-oc wait --for=condition=complete job/minio-create-bucket -n openshift-logging --timeout=60s 2>/dev/null \
-    && success "MinIO bucket 'loki-logs' created" \
+oc wait --for=condition=complete job/minio-create-buckets -n openshift-logging --timeout=120s 2>/dev/null \
+    && success "S3 buckets created (loki-logs, tempo-traces)" \
     || warn "Bucket creation job may still be running"
 
 # Create the S3 secret for LokiStack
