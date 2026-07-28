@@ -1,0 +1,785 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Understanding Workloads Through HPA on Red Hat OpenShift</title>
+  <link href="https://cdn.jsdelivr.net/npm/@rhds/tokens@3.0.2/css/global.min.css" rel="stylesheet">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Red+Hat+Display:wght@400;500;700;900&family=Red+Hat+Text:wght@400;500;700&family=Red+Hat+Mono:wght@400;700&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg-primary: #000000;
+      --bg-secondary: #1f1f1f;
+      --bg-surface: #292929;
+      --text-primary: #ffffff;
+      --text-secondary: #c7c7c7;
+      --text-muted: #a3a3a3;
+      --accent: #ee0000;
+      --accent-dark: #a60000;
+      --accent-light: #f56e6e;
+      --tag-border: #383838;
+      --icon-filter: brightness(0) invert(1);
+      --icon-filter-accent: invert(12%) sepia(100%) saturate(10000%) hue-rotate(0deg) brightness(95%);
+      --font-display: var(--rh-font-family-heading, 'Red Hat Display', sans-serif);
+      --font-body: var(--rh-font-family-body-text, 'Red Hat Text', sans-serif);
+      --font-mono: var(--rh-font-family-code, 'Red Hat Mono', monospace);
+    }
+
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      background: var(--bg-primary);
+      color: var(--text-primary);
+      font-family: var(--font-body);
+      overflow: hidden;
+      height: 100vh;
+      width: 100vw;
+    }
+
+    .deck { width: 100%; height: 100%; position: relative; }
+
+    .slide {
+      display: none;
+      flex-direction: column;
+      justify-content: center;
+      width: 100%;
+      height: 100vh;
+      padding: var(--rh-space-4xl, 80px) var(--rh-space-3xl, 64px);
+      position: relative;
+      overflow: hidden;
+    }
+    .slide.active { display: flex; }
+
+    .slide::before {
+      content: '';
+      position: absolute;
+      top: -20%;
+      right: -10%;
+      width: 60%;
+      height: 60%;
+      background: radial-gradient(ellipse, rgba(238,0,0,0.08) 0%, transparent 70%);
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    .slide > * { position: relative; z-index: 1; }
+
+    .slide.glow-left::before { right: auto; left: -10%; }
+    .slide.glow-center::before { right: auto; left: 30%; top: -30%; }
+    .slide.glow-strong::before { background: radial-gradient(ellipse, rgba(238,0,0,0.12) 0%, transparent 70%); }
+
+    .rh-logo { height: 28px; width: auto; }
+    .rh-logo.small { height: 20px; }
+    .rh-logo.large { height: 40px; }
+
+    .rh-icon { height: 48px; width: 48px; filter: var(--icon-filter); vertical-align: middle; }
+    .rh-icon.small { height: 24px; width: 24px; }
+    .rh-icon.medium { height: 48px; width: 48px; }
+    .rh-icon.large { height: 64px; width: 64px; }
+    .rh-icon.xl { height: 96px; width: 96px; }
+    .rh-icon.accent { filter: var(--icon-filter-accent); }
+
+    h1 {
+      font-family: var(--font-display);
+      font-weight: 900;
+      font-size: var(--rh-font-size-heading-2xl, 3rem);
+      line-height: 1.1;
+      letter-spacing: -0.02em;
+      margin-bottom: var(--rh-space-lg, 24px);
+    }
+    h2 {
+      font-family: var(--font-display);
+      font-weight: 700;
+      font-size: var(--rh-font-size-heading-lg, 2rem);
+      line-height: 1.2;
+      margin-bottom: var(--rh-space-lg, 24px);
+    }
+    h3 {
+      font-family: var(--font-display);
+      font-weight: 700;
+      font-size: var(--rh-font-size-heading-md, 1.5rem);
+      line-height: 1.3;
+      margin-bottom: var(--rh-space-md, 16px);
+    }
+    p, li {
+      font-family: var(--font-body);
+      font-size: var(--rh-font-size-body-text-lg, 1.125rem);
+      line-height: 1.6;
+      color: var(--text-secondary);
+    }
+    .accent { color: var(--accent); }
+    .accent-light { color: var(--accent-light); }
+    .muted { color: var(--text-muted); }
+
+    .breadcrumb {
+      display: flex;
+      align-items: center;
+      margin-bottom: var(--rh-space-2xl, 48px);
+      font-family: var(--font-mono);
+      font-size: var(--rh-font-size-body-text-xs, 0.75rem);
+      color: var(--text-muted);
+      letter-spacing: 0.05em;
+      text-transform: uppercase;
+    }
+    .breadcrumb svg + span { margin-left: var(--rh-space-sm, 8px); }
+
+    .slide-label {
+      font-family: var(--font-mono);
+      font-size: var(--rh-font-size-body-text-xs, 0.75rem);
+      color: var(--accent);
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      margin-bottom: var(--rh-space-md, 16px);
+    }
+
+    .subtitle {
+      font-family: var(--font-body);
+      font-size: var(--rh-font-size-body-text-xl, 1.25rem);
+      color: var(--text-muted);
+      max-width: 680px;
+      line-height: 1.5;
+      margin-bottom: var(--rh-space-xl, 32px);
+    }
+
+    .tags { display: flex; flex-wrap: wrap; gap: var(--rh-space-sm, 8px); margin-bottom: var(--rh-space-xl, 32px); }
+    .tag {
+      display: inline-block;
+      padding: var(--rh-space-xs, 4px) var(--rh-space-md, 16px);
+      border: var(--rh-border-width-sm, 1px) solid var(--tag-border);
+      border-radius: var(--rh-border-radius-pill, 64px);
+      font-family: var(--font-mono);
+      font-size: var(--rh-font-size-body-text-xs, 0.75rem);
+      letter-spacing: 0.05em;
+      text-transform: uppercase;
+      color: var(--text-secondary);
+    }
+    .tag.accent { border-color: var(--accent); color: var(--accent); }
+
+    .attribution {
+      font-family: var(--font-body);
+      font-size: var(--rh-font-size-body-text-sm, 0.875rem);
+      color: var(--text-muted);
+      margin-top: auto;
+      padding-top: var(--rh-space-xl, 32px);
+    }
+
+    .content-body {
+      display: flex;
+      flex-direction: column;
+      gap: var(--rh-space-lg, 24px);
+      max-width: 900px;
+    }
+    .content-body ul { list-style: none; padding: 0; }
+    .content-body ul li {
+      padding-left: var(--rh-space-lg, 24px);
+      position: relative;
+      margin-bottom: var(--rh-space-sm, 8px);
+    }
+    .content-body ul li::before {
+      content: '';
+      position: absolute;
+      left: 0;
+      top: 10px;
+      width: 8px;
+      height: 2px;
+      background: var(--accent);
+    }
+
+    .two-col {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: var(--rh-space-2xl, 48px);
+      max-width: 1100px;
+    }
+    .col { display: flex; flex-direction: column; gap: var(--rh-space-md, 16px); }
+
+    .big-number {
+      font-family: var(--font-display);
+      font-weight: 900;
+      font-size: 5rem;
+      color: var(--accent);
+      line-height: 1;
+      margin-bottom: var(--rh-space-md, 16px);
+    }
+    .big-number-context {
+      font-family: var(--font-body);
+      font-size: var(--rh-font-size-body-text-lg, 1.125rem);
+      color: var(--text-muted);
+      max-width: 500px;
+    }
+
+    .spec-grid {
+      display: grid;
+      grid-template-columns: auto 1fr;
+      gap: var(--rh-space-xs, 4px) var(--rh-space-lg, 24px);
+      font-family: var(--font-mono);
+      font-size: var(--rh-font-size-body-text-sm, 0.875rem);
+    }
+    .spec-key { color: var(--text-muted); }
+    .spec-val { color: var(--text-primary); }
+    .spec-val.accent { color: var(--accent); }
+
+    .code-block {
+      background: var(--bg-secondary);
+      border: var(--rh-border-width-sm, 1px) solid var(--tag-border);
+      border-radius: var(--rh-border-radius-default, 3px);
+      padding: var(--rh-space-md, 16px) var(--rh-space-lg, 24px);
+      font-family: var(--font-mono);
+      font-size: var(--rh-font-size-body-text-sm, 0.875rem);
+      color: var(--text-secondary);
+      overflow-x: auto;
+      line-height: 1.6;
+      max-width: 700px;
+    }
+    .code-block .kw { color: var(--accent-light); }
+    .code-block .val { color: #37a3a3; }
+    .code-block .cmt { color: var(--text-muted); }
+
+    .three-col {
+      display: grid;
+      grid-template-columns: 1fr 1fr 1fr;
+      gap: var(--rh-space-xl, 32px);
+      max-width: 1100px;
+    }
+    .pillar {
+      display: flex;
+      flex-direction: column;
+      gap: var(--rh-space-sm, 8px);
+      padding: var(--rh-space-lg, 24px);
+      background: rgba(41, 41, 41, 0.5);
+      border: var(--rh-border-width-sm, 1px) solid var(--tag-border);
+      border-radius: var(--rh-border-radius-default, 3px);
+    }
+    .pillar h3 {
+      font-size: var(--rh-font-size-heading-sm, 1.25rem);
+      margin-bottom: var(--rh-space-xs, 4px);
+    }
+    .pillar p {
+      font-size: var(--rh-font-size-body-text-md, 1rem);
+      color: var(--text-muted);
+    }
+
+    .four-stats {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: var(--rh-space-xl, 32px);
+      max-width: 900px;
+    }
+    .stat-card {
+      display: flex;
+      flex-direction: column;
+      gap: var(--rh-space-xs, 4px);
+      padding: var(--rh-space-lg, 24px);
+      background: rgba(41, 41, 41, 0.5);
+      border: var(--rh-border-width-sm, 1px) solid var(--tag-border);
+      border-radius: var(--rh-border-radius-default, 3px);
+    }
+    .stat-card .stat-number {
+      font-family: var(--font-display);
+      font-weight: 900;
+      font-size: 2.5rem;
+      color: var(--accent);
+      line-height: 1;
+    }
+    .stat-card .stat-label {
+      font-family: var(--font-body);
+      font-size: var(--rh-font-size-body-text-md, 1rem);
+      color: var(--text-muted);
+    }
+
+    .logo-footer {
+      margin-top: auto;
+      padding-top: var(--rh-space-2xl, 48px);
+      display: flex;
+      justify-content: center;
+    }
+
+    .thank-you-slide {
+      align-items: center;
+      text-align: center;
+    }
+    .thank-you-slide h1 {
+      font-size: 4.5rem;
+      margin-bottom: var(--rh-space-lg, 24px);
+    }
+
+    .controls {
+      position: fixed;
+      bottom: var(--rh-space-lg, 24px);
+      right: var(--rh-space-xl, 32px);
+      display: flex;
+      align-items: center;
+      gap: var(--rh-space-lg, 24px);
+      z-index: 100;
+    }
+    .nav-hint {
+      font-family: var(--font-mono);
+      font-size: var(--rh-font-size-body-text-xs, 0.75rem);
+      color: var(--text-muted);
+      opacity: 0.5;
+    }
+    .progress {
+      font-family: var(--font-mono);
+      font-size: var(--rh-font-size-body-text-sm, 0.875rem);
+      color: var(--text-muted);
+    }
+    .progress .current { color: var(--accent); font-weight: 700; }
+
+    .notes-panel {
+      position: fixed;
+      bottom: 0;
+      left: 0;
+      right: 0;
+      background: var(--bg-secondary);
+      border-top: var(--rh-border-width-md, 2px) solid var(--accent);
+      padding: var(--rh-space-lg, 24px) var(--rh-space-3xl, 64px);
+      font-family: var(--font-body);
+      font-size: var(--rh-font-size-body-text-sm, 0.875rem);
+      color: var(--text-secondary);
+      line-height: 1.6;
+      max-height: 30vh;
+      overflow-y: auto;
+      transform: translateY(100%);
+      transition: transform 0.3s ease;
+      z-index: 200;
+    }
+    .notes-panel.visible { transform: translateY(0); }
+
+    .slide.active .animate-in {
+      animation: fadeSlideUp 0.6s ease-out forwards;
+      opacity: 0;
+    }
+    .slide.active .animate-in:nth-child(1) { animation-delay: 0s; }
+    .slide.active .animate-in:nth-child(2) { animation-delay: 0.1s; }
+    .slide.active .animate-in:nth-child(3) { animation-delay: 0.15s; }
+    .slide.active .animate-in:nth-child(4) { animation-delay: 0.2s; }
+    .slide.active .animate-in:nth-child(5) { animation-delay: 0.25s; }
+    .slide.active .animate-in:nth-child(6) { animation-delay: 0.3s; }
+    .slide.active .animate-in:nth-child(7) { animation-delay: 0.35s; }
+    .slide.active .animate-in:nth-child(8) { animation-delay: 0.4s; }
+
+    @keyframes fadeSlideUp {
+      from { opacity: 0; transform: translateY(20px); }
+      to   { opacity: 1; transform: translateY(0); }
+    }
+
+    @media (max-width: 768px) {
+      .slide { padding: var(--rh-space-xl, 32px) var(--rh-space-lg, 24px); }
+      h1 { font-size: 2rem; }
+      h2 { font-size: 1.5rem; }
+      .two-col, .three-col, .four-stats { grid-template-columns: 1fr; }
+      .big-number { font-size: 3.5rem; }
+    }
+  </style>
+</head>
+<body>
+  <div class="deck">
+
+    <!-- SLIDE 1: TITLE -->
+    <div class="slide glow-strong" data-notes="<strong>Navigation:</strong> Arrow keys or click to navigate. Press 'N' to toggle these presenter notes.<br><br>This deck focuses exclusively on using the Horizontal Pod Autoscaler as a diagnostic and capacity planning tool. The key insight: HPA scaling patterns reveal your workload's characteristics — CPU saturation curves, memory accumulation, scaling efficiency. This transforms HPA from a reactive mechanism into a proactive capacity planning instrument.">
+      <div class="breadcrumb animate-in">
+        <svg class="rh-logo small" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 613 145" role="img" aria-label="Red Hat"><title>Red Hat</title><path d="M127.47,83.49c12.51,0,30.61-2.58,30.61-17.46a14,14,0,0,0-.31-3.42l-7.45-32.36c-1.72-7.12-3.23-10.35-15.73-16.6C124.89,8.69,103.76.5,97.51.5,91.69.5,90,8,83.06,8c-6.68,0-11.64-5.6-17.89-5.6-6,0-9.91,4.09-12.93,12.5,0,0-8.41,23.72-9.49,27.16A6.43,6.43,0,0,0,42.53,44c0,9.22,36.3,39.45,84.94,39.45M160,72.07c1.73,8.19,1.73,9.05,1.73,10.13,0,14-15.74,21.77-36.43,21.77C78.54,104,37.58,76.6,37.58,58.49a18.45,18.45,0,0,1,1.51-7.33C22.27,52,.5,55,.5,74.22c0,31.48,74.59,70.28,133.65,70.28,45.28,0,56.7-20.48,56.7-36.65,0-12.72-11-27.16-30.83-35.78" fill="#e00"/><path d="M160,72.07c1.73,8.19,1.73,9.05,1.73,10.13,0,14-15.74,21.77-36.43,21.77C78.54,104,37.58,76.6,37.58,58.49a18.45,18.45,0,0,1,1.51-7.33l3.66-9.06A6.43,6.43,0,0,0,42.53,44c0,9.22,36.3,39.45,84.94,39.45,12.51,0,30.61-2.58,30.61-17.46a14,14,0,0,0-.31-3.42Z"/><path d="M579.74,92.8c0,11.89,7.15,17.67,20.19,17.67a52.11,52.11,0,0,0,11.89-1.68V95a24.84,24.84,0,0,1-7.68,1.16c-5.37,0-7.36-1.68-7.36-6.73V68.3h15.56V54.1H596.78v-18l-17,3.68V54.1H568.49V68.3h11.25Zm-53,.32c0-3.68,3.69-5.47,9.26-5.47a43.12,43.12,0,0,1,10.1,1.26v7.15a21.51,21.51,0,0,1-10.63,2.63c-5.46,0-8.73-2.1-8.73-5.57m5.2,17.56c6,0,10.84-1.26,15.36-4.31v3.37h16.82V74.08c0-13.56-9.14-21-24.39-21-8.52,0-16.94,2-26,6.1l6.1,12.52c6.52-2.74,12-4.42,16.83-4.42,7,0,10.62,2.73,10.62,8.31v2.73a49.53,49.53,0,0,0-12.62-1.58c-14.31,0-22.93,6-22.93,16.73,0,9.78,7.78,17.24,20.19,17.24m-92.44-.94h18.09V80.92h30.29v28.82H506V36.12H487.93V64.41H457.64V36.12H439.55ZM370.62,81.87c0-8,6.31-14.1,14.62-14.1A17.22,17.22,0,0,1,397,72.09V91.54A16.36,16.36,0,0,1,385.24,96c-8.2,0-14.62-6.1-14.62-14.09m26.61,27.87h16.83V32.44l-17,3.68V57.05a28.3,28.3,0,0,0-14.2-3.68c-16.19,0-28.92,12.51-28.92,28.5a28.25,28.25,0,0,0,28.4,28.6,25.12,25.12,0,0,0,14.93-4.83ZM320,67c5.36,0,9.88,3.47,11.67,8.83H308.47C310.15,70.3,314.36,67,320,67M291.33,82c0,16.2,13.25,28.82,30.28,28.82,9.36,0,16.2-2.53,23.25-8.42l-11.26-10c-2.63,2.74-6.52,4.21-11.14,4.21a14.39,14.39,0,0,1-13.68-8.83h39.65V83.55c0-17.67-11.88-30.39-28.08-30.39a28.57,28.57,0,0,0-29,28.81M262,51.58c6,0,9.36,3.78,9.36,8.31S268,68.2,262,68.2H244.11V51.58Zm-36,58.16h18.09V82.92h13.77l13.89,26.82H292l-16.2-29.45a22.27,22.27,0,0,0,13.88-20.72c0-13.25-10.41-23.45-26-23.45H226Z" fill="#fff"/></svg>
+        <span>› OpenShift Platform › HPA Deep Dive</span>
+      </div>
+      <div class="slide-label animate-in">—— Red Hat OpenShift · 2026</div>
+      <h1 class="animate-in">Understanding Your Workloads<br><span class="accent">Through HPA</span><br>on Red Hat OpenShift</h1>
+      <p class="subtitle animate-in">How Horizontal Pod Autoscaler scaling patterns reveal workload characteristics, inform capacity decisions, and expose right-sizing opportunities</p>
+      <div class="tags animate-in">
+        <span class="tag accent">Capacity Planning</span>
+        <span class="tag accent">HPA Analysis</span>
+        <span class="tag">Load Profiling</span>
+        <span class="tag">Right-Sizing</span>
+      </div>
+      <div class="attribution animate-in">Red Hat OpenShift · Platform Engineering</div>
+    </div>
+
+    <!-- SLIDE 2: THE PROBLEM -->
+    <div class="slide glow-left" data-notes="<strong>Industry context:</strong> Flexera's 2025 State of the Cloud report found organizations waste an average of 32% of cloud spend. Datadog's Container Report shows 65% of Kubernetes containers have no CPU limits set, and of those that do, the average utilization is under 20%.<br><br><strong>Customer question:</strong> 'How do we know if our resource requests are right?' The answer: you don't — unless you measure. Static allocation is guessing. HPA gives you the feedback loop to stop guessing.">
+      <div class="slide-label animate-in">—— The Problem</div>
+      <h2 class="animate-in"><img class="rh-icon small accent" src="https://cdn.jsdelivr.net/npm/@rhds/icons@2.1.0/standard/dollar-sign-decreasing.svg" alt=""> Static Allocation Is an <span class="accent">Expensive Guess</span></h2>
+      <div class="two-col animate-in">
+        <div class="col">
+          <div class="big-number">70%</div>
+          <div class="big-number-context">of Kubernetes clusters are over-provisioned — paying for capacity that sits idle</div>
+          <p style="margin-top: 16px;">Teams set resource requests once during deployment and never revisit them. Over-provision wastes money. Under-provision causes outages.</p>
+        </div>
+        <div class="col">
+          <div class="pillar">
+            <h3 style="font-size: 1rem;"><span class="accent">Over-provisioned</span></h3>
+            <p>Paying for 4 CPUs when the pod uses 0.3. Multiplied across hundreds of services.</p>
+          </div>
+          <div class="pillar">
+            <h3 style="font-size: 1rem;"><span class="accent">Under-provisioned</span></h3>
+            <p>CPU throttling causes latency spikes. OOM kills cause restarts. Users notice.</p>
+          </div>
+          <div class="pillar">
+            <h3 style="font-size: 1rem;"><span class="accent">The missing feedback loop</span></h3>
+            <p>Without measurement, you can't distinguish "it works" from "it's wasting money" from "it's about to fall over."</p>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- SLIDE 3: HPA AS DIAGNOSTIC TOOL -->
+    <div class="slide glow-center" data-notes="<strong>Key reframe:</strong> Most teams think of HPA as 'auto-scaling' — a reactive safety net. Reframe it: HPA is a diagnostic instrument. The way your pods scale tells you about your workload's nature.<br><br>A CPU-bound service scales linearly with request rate. A memory-bound service scales in steps because memory doesn't release quickly. A service that doesn't scale at all might be I/O-bound — CPU stays low even under heavy load.<br><br>This slide sets up the rest of the deck. Each subsequent slide explores one dimension of this diagnostic framework.">
+      <div class="slide-label animate-in">—— The Insight</div>
+      <h2 class="animate-in"><img class="rh-icon small accent" src="https://cdn.jsdelivr.net/npm/@rhds/icons@2.1.0/standard/analysis.svg" alt=""> HPA Is a <span class="accent">Diagnostic Tool</span> for Capacity Planning</h2>
+      <p class="subtitle animate-in">HPA scaling patterns reveal what your workload actually needs — not what you guessed during deployment.</p>
+      <div class="three-col animate-in">
+        <div class="pillar">
+          <h3 style="font-size: 1rem;"><span class="accent">Scaling</span> Thresholds</h3>
+          <p>At what load does each service need more resources? The threshold tells you how much headroom you have.</p>
+        </div>
+        <div class="pillar">
+          <h3 style="font-size: 1rem;"><span class="accent">Reaction</span> Time</h3>
+          <p>How fast does the platform respond? Time-to-first-scale measures the gap between need and capacity.</p>
+        </div>
+        <div class="pillar">
+          <h3 style="font-size: 1rem;"><span class="accent">Efficiency</span> Ratio</h3>
+          <p>Are your pods right-sized? The provisioning ratio shows over- vs. under-provisioning in real time.</p>
+        </div>
+      </div>
+    </div>
+
+    <!-- SLIDE 4: CPU-BOUND WORKLOADS -->
+    <div class="slide" data-notes="<strong>What to show:</strong> In the demo, web-frontend and product-catalog both have CPU-based HPAs at 50% target. Run the step profile and watch them scale linearly as user count increases.<br><br><strong>Key diagnostic signals:</strong><br>- CPU rises proportionally with request rate → request-driven workload, good fit for HPA<br>- Scale-up happens within 15-30s of threshold crossing → healthy feedback loop<br>- Scale-down completes after stabilization window → platform prevents thrashing<br><br><strong>Customer question:</strong> 'Why 50% target, not 80%?' Answer: headroom for burst absorption. At 80%, a sudden spike has no room before throttling starts. 50% gives each pod room to absorb 2x its current load while new pods spin up.">
+      <div class="slide-label animate-in">—— CPU-Bound Services</div>
+      <h2 class="animate-in"><img class="rh-icon small accent" src="https://cdn.jsdelivr.net/npm/@rhds/icons@2.1.0/standard/scalable.svg" alt=""> CPU-Bound Workloads Scale <span class="accent">Linearly</span></h2>
+      <div class="two-col animate-in">
+        <div class="col">
+          <h3 style="font-size: 1.125rem;">How it works</h3>
+          <div class="spec-grid">
+            <div class="spec-key">metric</div><div class="spec-val">CPU utilization (% of request)</div>
+            <div class="spec-key">target</div><div class="spec-val accent">50%</div>
+            <div class="spec-key">services</div><div class="spec-val">web-frontend, product-catalog</div>
+            <div class="spec-key">replicas</div><div class="spec-val">1 → 5 (web) · 1 → 8 (catalog)</div>
+          </div>
+          <div class="code-block" style="margin-top: 16px;">
+<span class="kw">apiVersion:</span> autoscaling/v2
+<span class="kw">kind:</span> HorizontalPodAutoscaler
+<span class="kw">spec:</span>
+  <span class="kw">metrics:</span>
+  - <span class="kw">type:</span> Resource
+    <span class="kw">resource:</span>
+      <span class="kw">name:</span> cpu
+      <span class="kw">target:</span>
+        <span class="kw">type:</span> Utilization
+        <span class="kw">averageUtilization:</span> <span class="val">50</span>
+          </div>
+        </div>
+        <div class="col">
+          <h3 style="font-size: 1.125rem;">What linear scaling tells you</h3>
+          <div class="pillar">
+            <h3 style="font-size: 1rem;"><span class="accent">Request-proportional</span></h3>
+            <p>Each request consumes a predictable amount of CPU. More traffic = proportionally more CPU. This is the ideal HPA scenario.</p>
+          </div>
+          <div class="pillar">
+            <h3 style="font-size: 1rem;"><span class="accent">Fast recovery</span></h3>
+            <p>CPU releases immediately when traffic drops. Scale-down is gated only by the stabilization window, not by the workload.</p>
+          </div>
+          <div class="pillar">
+            <h3 style="font-size: 1rem;"><span class="accent">Predictable capacity</span></h3>
+            <p>If 1 pod handles 50 req/s at 50% CPU, you need 4 pods for 200 req/s. Capacity planning becomes arithmetic.</p>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- SLIDE 5: MEMORY-BOUND WORKLOADS -->
+    <div class="slide glow-left" data-notes="<strong>What to show:</strong> order-service has a memory-based HPA at 60% target. Run the step profile and notice: it scales up when memory crosses the threshold, but after traffic drops, memory stays allocated. The pods don't scale down until restarted.<br><br><strong>Key diagnostic signals:</strong><br>- Memory stays high after load drops → the application accumulates state (caches, connection pools, in-flight orders)<br>- Scale-down takes much longer than CPU-based services → memory is 'sticky'<br>- May need oc rollout restart to reclaim memory<br><br><strong>Customer question:</strong> 'Should we use memory-based HPA?' Answer: only for services where memory usage genuinely reflects load. If memory grows monotonically (leak or cache without eviction), HPA will scale up forever and never down. Consider using VPA for right-sizing instead, and HPA on CPU or custom metrics.">
+      <div class="slide-label animate-in">—— Memory-Bound Services</div>
+      <h2 class="animate-in"><img class="rh-icon small accent" src="https://cdn.jsdelivr.net/npm/@rhds/icons@2.1.0/standard/ddr-memory.svg" alt=""> Memory-Bound Workloads <span class="accent">Scale Sticky</span></h2>
+      <div class="two-col animate-in">
+        <div class="col">
+          <h3 style="font-size: 1.125rem;">How it works</h3>
+          <div class="spec-grid">
+            <div class="spec-key">metric</div><div class="spec-val">Memory utilization (% of request)</div>
+            <div class="spec-key">target</div><div class="spec-val accent">60%</div>
+            <div class="spec-key">service</div><div class="spec-val">order-service</div>
+            <div class="spec-key">replicas</div><div class="spec-val">1 → 5</div>
+          </div>
+          <p style="margin-top: 16px; color: var(--text-muted); font-size: 0.875rem;">Memory doesn't release when traffic drops — unlike CPU, which frees immediately. The process holds onto allocated memory (caches, buffers, connection pools).</p>
+        </div>
+        <div class="col">
+          <h3 style="font-size: 1.125rem;">What sticky scaling tells you</h3>
+          <div class="pillar">
+            <h3 style="font-size: 1rem;"><span class="accent">State accumulation</span></h3>
+            <p>The service builds up in-memory state under load: caches, queues, session data. This is normal for order processing.</p>
+          </div>
+          <div class="pillar">
+            <h3 style="font-size: 1rem;"><span class="accent">Delayed scale-down</span></h3>
+            <p>After traffic stops, memory stays at 87%. Pods won't scale down until restarted. This is expected, not a bug.</p>
+          </div>
+          <div class="pillar">
+            <h3 style="font-size: 1rem;"><span class="accent">Right-sizing signal</span></h3>
+            <p>If memory never drops, your base request might be too low. VPA recommendations can help set the right floor.</p>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- SLIDE 6: LOAD PROFILES -->
+    <div class="slide glow-center" data-notes="<strong>Which profile for which customer question:</strong><br><br>- <strong>Step:</strong> 'What's my scaling threshold?' — clean staircase makes it trivial to identify exactly when each HPA triggers. Start here for every demo.<br>- <strong>Spike:</strong> 'How fast can we react to a traffic surge?' — measures time-to-first-scale and shows the stabilization window cost<br>- <strong>Wave:</strong> 'Are our stabilization windows tuned right?' — oscillating traffic reveals if windows are too short (flapping) or too long (waste)<br>- <strong>Ramp:</strong> 'What's our max capacity?' — steady linear increase to find the ceiling<br><br>Run these via the Analysis dashboard buttons or via: ./scripts/03-capacity-analysis.sh">
+      <div class="slide-label animate-in">—— Load Profiling</div>
+      <h2 class="animate-in"><img class="rh-icon small accent" src="https://cdn.jsdelivr.net/npm/@rhds/icons@2.1.0/standard/process-automation.svg" alt=""> Four Load Profiles Reveal <span class="accent">Scaling Behavior</span></h2>
+      <p class="subtitle animate-in">Each profile asks a different question about your workload. Run them sequentially for a complete picture.</p>
+      <div class="four-stats animate-in">
+        <div class="stat-card">
+          <div class="stat-number">Step</div>
+          <div class="stat-label">25% → 50% → 75% → 100%</div>
+          <p style="margin-top: 8px; font-size: 0.875rem; color: var(--text-muted);">Clean staircase identifies exact scaling thresholds. Best for initial analysis.</p>
+        </div>
+        <div class="stat-card">
+          <div class="stat-number">Spike</div>
+          <div class="stat-label">0% → 100% → 10% → repeat</div>
+          <p style="margin-top: 8px; font-size: 0.875rem; color: var(--text-muted);">Tests HPA reaction time. Reveals over-provisioning cost during stabilization window.</p>
+        </div>
+        <div class="stat-card">
+          <div class="stat-number">Wave</div>
+          <div class="stat-label">Sinusoidal 20% ↔ 100%</div>
+          <p style="margin-top: 8px; font-size: 0.875rem; color: var(--text-muted);">Detects flapping from misconfigured stabilization windows. Tests steady-state behavior.</p>
+        </div>
+        <div class="stat-card">
+          <div class="stat-number">Ramp</div>
+          <div class="stat-label">Linear 0% → 100%</div>
+          <p style="margin-top: 8px; font-size: 0.875rem; color: var(--text-muted);">Sustained capacity test. Finds the maximum throughput before HPAs hit their ceiling.</p>
+        </div>
+      </div>
+    </div>
+
+    <!-- SLIDE 7: STEP PROFILE DEEP DIVE -->
+    <div class="slide" data-notes="<strong>Demo action:</strong> Run ./scripts/03-capacity-analysis.sh or click 'Step' on /dashboard/analysis.<br><br><strong>What to narrate at each step:</strong><br>- 25 users: 'CPU is below the 50% threshold. No scaling. This is your baseline — the load your current replicas can absorb without help.'<br>- 50 users: 'CPU crosses 50%. Watch web-frontend and product-catalog scale. This is the threshold — the point where you need more capacity.'<br>- 75 users: 'More replicas. Check order-service — its memory-based HPA has a different threshold (60%).'<br>- 100 users: 'All HPAs near their targets. The Analysis panel shows time-to-first-scale — how many seconds between threshold crossing and the first new pod.'<br><br><strong>Key number:</strong> time-to-first-scale. Under 30 seconds is healthy. Over 60 seconds means your metric scrape interval, HPA check interval, or image pull time is too slow.">
+      <div class="slide-label animate-in">—— Step Profile</div>
+      <h2 class="animate-in"><img class="rh-icon small accent" src="https://cdn.jsdelivr.net/npm/@rhds/icons@2.1.0/standard/progression.svg" alt=""> The Staircase Reveals <span class="accent">Scaling Thresholds</span></h2>
+      <div class="two-col animate-in">
+        <div class="col">
+          <div class="content-body">
+            <p>Each step holds for 60 seconds — long enough for the HPA to evaluate and act.</p>
+            <div class="code-block">
+<span class="cmt"># Step 1: 25% of target users</span>
+<span class="val">25 users</span> → CPU ~20%. <span class="cmt">No scaling.</span>
+
+<span class="cmt"># Step 2: 50% of target users</span>
+<span class="val">50 users</span> → CPU crosses <span class="kw">50% target</span>.
+  → HPA scales web-frontend 1→2
+
+<span class="cmt"># Step 3: 75% of target users</span>
+<span class="val">75 users</span> → CPU sustained above target.
+  → HPA scales product-catalog 1→3
+
+<span class="cmt"># Step 4: 100% of target users</span>
+<span class="val">100 users</span> → All HPAs at capacity.
+  → order-service memory crosses <span class="kw">60%</span>
+            </div>
+          </div>
+        </div>
+        <div class="col">
+          <h3 style="font-size: 1.125rem;">What to measure</h3>
+          <div class="pillar">
+            <h3 style="font-size: 1rem;"><span class="accent">Threshold step</span></h3>
+            <p>Which step triggered each HPA? This is your service's scaling breakpoint — the load level where current capacity is insufficient.</p>
+          </div>
+          <div class="pillar">
+            <h3 style="font-size: 1rem;"><span class="accent">Time-to-first-scale</span></h3>
+            <p>Seconds between utilization crossing the target and the first new pod appearing. Under 30s is healthy. Over 60s needs investigation.</p>
+          </div>
+          <div class="pillar">
+            <h3 style="font-size: 1rem;"><span class="accent">Per-step replicas</span></h3>
+            <p>How many replicas at each step? If a service jumps from 1 to 5 at step 2, its resource requests are too low — each pod can't handle much load.</p>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- SLIDE 8: SPIKE AND WAVE -->
+    <div class="slide glow-left" data-notes="<strong>Demo action for spike:</strong> Click 'Spike' on /dashboard/analysis. Watch the sudden scale-up, then watch what happens when traffic drops — pods stay up for 5 minutes (default stabilization window).<br><br><strong>The cost calculation:</strong> During stabilization, you're paying for pods that aren't serving traffic. For a service with 500m CPU request, 5 extra pods × 5 minutes = ~2.5 CPU-minutes wasted. Multiply by hourly cost and frequency of spikes to estimate the annual cost of your stabilization window.<br><br><strong>Demo action for wave:</strong> Click 'Wave'. If the HPA replica count oscillates (1→3→1→3), your stabilization window is too short — the HPA is chasing every oscillation. If it stays steady at 3, the window is correctly preventing thrashing.<br><br><strong>Customer question:</strong> 'Can we change the stabilization window?' Yes: spec.behavior.scaleDown.stabilizationWindowSeconds. Default is 300s (5 min). Shorter windows recover faster but risk flapping. The wave profile helps you find the right balance.">
+      <div class="slide-label animate-in">—— Advanced Profiles</div>
+      <h2 class="animate-in"><img class="rh-icon small accent" src="https://cdn.jsdelivr.net/npm/@rhds/icons@2.1.0/standard/trend-up.svg" alt=""> Spike &amp; Wave Reveal <span class="accent">Dynamic Behavior</span></h2>
+      <div class="two-col animate-in">
+        <div class="col">
+          <h3 style="font-size: 1.125rem;">Spike: Reaction &amp; Recovery</h3>
+          <div class="pillar">
+            <h3 style="font-size: 1rem;"><span class="accent">Time-to-first-scale</span></h3>
+            <p>How fast do new pods appear after a traffic surge? This is your cold-start latency — the gap your users experience during scale-up.</p>
+          </div>
+          <div class="pillar">
+            <h3 style="font-size: 1rem;"><span class="accent">Stabilization cost</span></h3>
+            <p>After traffic drops, pods stay up for 5 minutes (default). You're paying for that headroom. Is the cost worth avoiding flapping?</p>
+          </div>
+          <p style="color: var(--text-muted); font-size: 0.875rem;">Tune with: <span style="color: var(--accent-light); font-family: var(--font-mono); font-size: 0.8rem;">spec.behavior.scaleDown.stabilizationWindowSeconds</span></p>
+        </div>
+        <div class="col">
+          <h3 style="font-size: 1.125rem;">Wave: Stability Testing</h3>
+          <div class="pillar">
+            <h3 style="font-size: 1rem;"><span class="accent">Flapping detection</span></h3>
+            <p>If replicas oscillate (1→3→1→3), your stabilization window is too short. The HPA is chasing every cycle instead of smoothing.</p>
+          </div>
+          <div class="pillar">
+            <h3 style="font-size: 1rem;"><span class="accent">Steady-state efficiency</span></h3>
+            <p>If replicas stabilize at a constant count, the window is correctly damping oscillations. Check the provisioning ratio — is it green (0.5-0.9)?</p>
+          </div>
+          <p style="color: var(--text-muted); font-size: 0.875rem;">Healthy wave: replicas hold steady, provisioning ratio stays green.</p>
+        </div>
+      </div>
+    </div>
+
+    <!-- SLIDE 9: METRICS THAT MATTER -->
+    <div class="slide glow-center" data-notes="<strong>These four metrics are on the Analysis dashboard (/dashboard/analysis):</strong><br><br>- <strong>Time-to-first-scale:</strong> Measures the platform's total reaction time: metric scrape interval (15s) + HPA evaluation (15s) + pod scheduling + image pull + container start. Under 30s is excellent. 30-60s is normal. Over 60s means you should investigate image sizes, scheduling constraints, or metric scrape frequency.<br><br>- <strong>Provisioning ratio:</strong> current_utilization / target_utilization. At 0.5, you're using half your target — room to absorb a 2x spike. At 0.9, you're near the threshold — next spike triggers scaling. At 1.2, you're above target and the HPA should be scaling now.<br><br>- <strong>Peak utilization:</strong> The highest utilization recorded during the session. If peak is 95% and target is 50%, the HPA needed to nearly double capacity. If peak is 55%, your current replicas almost handled it alone.<br><br>- <strong>Stabilization window:</strong> The default 300s (5 min) window. During this time, the HPA will not scale down even if utilization drops. This prevents thrashing but costs money. The spike profile makes this visible.">
+      <div class="slide-label animate-in">—— Key Metrics</div>
+      <h2 class="animate-in"><img class="rh-icon small accent" src="https://cdn.jsdelivr.net/npm/@rhds/icons@2.1.0/standard/bar-graph.svg" alt=""> Four Metrics That Reveal <span class="accent">Right-Sizing Gaps</span></h2>
+      <p class="subtitle animate-in">These metrics are computed in real-time on the Scaling Analysis dashboard.</p>
+      <div class="four-stats animate-in">
+        <div class="stat-card">
+          <div class="stat-number">&lt;30s</div>
+          <div class="stat-label">Time-to-First-Scale</div>
+          <p style="margin-top: 8px; font-size: 0.875rem; color: var(--text-muted);">Seconds from threshold crossing to first new pod. Measures total platform reaction time: scrape + evaluate + schedule + pull + start.</p>
+        </div>
+        <div class="stat-card">
+          <div class="stat-number">0.5–0.9</div>
+          <div class="stat-label">Provisioning Ratio</div>
+          <p style="margin-top: 8px; font-size: 0.875rem; color: var(--text-muted);">current / target utilization. Below 0.5 = over-provisioned (wasting money). Above 0.9 = under-provisioned (risk of throttling).</p>
+        </div>
+        <div class="stat-card">
+          <div class="stat-number">Peak %</div>
+          <div class="stat-label">Peak Utilization</div>
+          <p style="margin-top: 8px; font-size: 0.875rem; color: var(--text-muted);">Highest recorded utilization per HPA. Shows how close you came to saturation. Compare against your target to assess headroom.</p>
+        </div>
+        <div class="stat-card">
+          <div class="stat-number">300s</div>
+          <div class="stat-label">Stabilization Window</div>
+          <p style="margin-top: 8px; font-size: 0.875rem; color: var(--text-muted);">Default scale-down delay. Prevents thrashing after traffic drops. Tunable per HPA. The spike profile makes this cost visible.</p>
+        </div>
+      </div>
+    </div>
+
+    <!-- SLIDE 10: FROM ANALYSIS TO ACTION -->
+    <div class="slide" data-notes="<strong>This is the 'so what' slide.</strong> After running profiles and collecting metrics, what do you actually change?<br><br><strong>1. Adjust HPA targets:</strong> If time-to-first-scale is too slow, lower the target (e.g., 50% → 40%) so scaling triggers earlier. If you're consistently over-provisioned, raise the target (e.g., 50% → 65%) to allow pods to run hotter.<br><br><strong>2. Right-size resource requests:</strong> If provisioning ratio is consistently below 0.3, your CPU requests are too high — each pod is getting more CPU than it uses. Lower the request so fewer pods are needed. VPA recommendations can automate this.<br><br><strong>3. Tune stabilization windows:</strong> If the spike profile shows pods staying up for 5 minutes after every brief surge, consider lowering the window. If wave shows flapping, increase it. There's no universal right answer — it depends on your traffic pattern.<br><br><strong>Grafana dashboard:</strong> Open OCP Console → Observe → Dashboards → 'ShopScale - HPA Capacity Analysis'. Same data, built-in tools. No additional software required.">
+      <div class="slide-label animate-in">—— Taking Action</div>
+      <h2 class="animate-in"><img class="rh-icon small accent" src="https://cdn.jsdelivr.net/npm/@rhds/icons@2.1.0/standard/it-optimization.svg" alt=""> From Analysis to <span class="accent">Action</span></h2>
+      <div class="content-body animate-in">
+        <p style="font-size: var(--rh-font-size-body-text-lg, 1.125rem); color: var(--text-secondary); max-width: 800px;">After running load profiles and collecting metrics, three concrete actions improve efficiency and reliability.</p>
+      </div>
+      <div class="three-col animate-in">
+        <div class="pillar">
+          <h3 style="font-size: 1rem;"><span class="accent">1.</span> Adjust HPA Targets</h3>
+          <p>Slow reaction? Lower the target (50% → 40%) to trigger earlier. Over-provisioned? Raise it (50% → 65%) to run hotter.</p>
+          <p style="margin-top: 8px; font-family: var(--font-mono); font-size: 0.75rem; color: var(--text-muted);">spec.metrics[].resource.target.averageUtilization</p>
+        </div>
+        <div class="pillar">
+          <h3 style="font-size: 1rem;"><span class="accent">2.</span> Right-Size Requests</h3>
+          <p>Provisioning ratio below 0.3 means pods get more CPU than they use. Lower resource requests. Let VPA recommendations guide you.</p>
+          <p style="margin-top: 8px; font-family: var(--font-mono); font-size: 0.75rem; color: var(--text-muted);">resources.requests.cpu / memory</p>
+        </div>
+        <div class="pillar">
+          <h3 style="font-size: 1rem;"><span class="accent">3.</span> Tune Stabilization</h3>
+          <p>Spike shows idle pods? Shorten the window. Wave shows flapping? Lengthen it. Match the window to your traffic pattern.</p>
+          <p style="margin-top: 8px; font-family: var(--font-mono); font-size: 0.75rem; color: var(--text-muted);">spec.behavior.scaleDown.stabilizationWindowSeconds</p>
+        </div>
+      </div>
+    </div>
+
+    <!-- SLIDE 11: SEE IT LIVE -->
+    <div class="slide glow-center" data-notes="<strong>Demo flow:</strong><br>1. Open the route URL, show the storefront running at 1 replica per service<br>2. Open /dashboard — Live View shows HPAs capped at maxReplicas=1<br>3. Run ./scripts/03-capacity-analysis.sh — it uncaps HPAs and starts the step profile<br>4. Open /dashboard/analysis — watch the charts populate in real-time<br>5. After step profile, optionally continue with spike and wave<br>6. Open OCP Console → Observe → Dashboards → 'ShopScale - HPA Capacity Analysis' for the Grafana view<br><br><strong>Quick version (10 min):</strong> Step profile only, skip spike/wave<br><strong>Full version (20 min):</strong> All three profiles + Grafana dashboard">
+      <div class="slide-label animate-in">—— Live Demo</div>
+      <h2 class="animate-in"><img class="rh-icon small accent" src="https://cdn.jsdelivr.net/npm/@rhds/icons@2.1.0/standard/container.svg" alt=""> See It <span class="accent">Live</span></h2>
+      <p class="subtitle animate-in">A live e-commerce application with 6 microservices, 3 HPAs, and real-time scaling analysis.</p>
+      <div class="three-col animate-in">
+        <div class="pillar">
+          <h3 style="font-size: 1rem;"><span class="accent">Step 1:</span> Deploy Undersized</h3>
+          <p>All services at 1 replica with HPAs capped. Resource requests are initial guesses — deliberately too low.</p>
+          <p style="margin-top: 8px; font-family: var(--font-mono); font-size: 0.75rem; color: var(--text-muted);">oc get hpa -n shopscale</p>
+        </div>
+        <div class="pillar">
+          <h3 style="font-size: 1rem;"><span class="accent">Step 2:</span> Run Profiles</h3>
+          <p>Uncap HPAs and run step → spike → wave. Watch scaling behavior on /dashboard/analysis in real-time.</p>
+          <p style="margin-top: 8px; font-family: var(--font-mono); font-size: 0.75rem; color: var(--text-muted);">./scripts/03-capacity-analysis.sh</p>
+        </div>
+        <div class="pillar">
+          <h3 style="font-size: 1rem;"><span class="accent">Step 3:</span> Grafana Dashboard</h3>
+          <p>Same analysis in OpenShift's built-in dashboards. Your teams can build these — no additional tooling required.</p>
+          <p style="margin-top: 8px; font-family: var(--font-mono); font-size: 0.75rem; color: var(--text-muted);">Console → Observe → Dashboards</p>
+        </div>
+      </div>
+    </div>
+
+    <!-- SLIDE 12: THANK YOU -->
+    <div class="slide thank-you-slide glow-strong" data-notes="<strong>Resources:</strong><br>- OpenShift HPA docs: https://docs.openshift.com/container-platform/latest/nodes/pods/nodes-pods-autoscaling.html<br>- HPA behavior configuration: https://kubernetes.io/docs/tasks/run-application/horizontal-pod-autoscale/#configurable-scaling-behavior<br>- Kubernetes Autoscaling best practices: https://cloud.google.com/kubernetes-engine/docs/best-practices/autoscaling<br><br><strong>Next steps for the customer:</strong><br>1. Run the load profiles against their own workloads<br>2. Collect time-to-scale and provisioning ratio<br>3. Adjust HPA targets and resource requests based on findings<br>4. Build Grafana dashboards for ongoing monitoring">
+      <h1 class="animate-in">Thank <span class="accent">You</span></h1>
+      <p class="subtitle animate-in" style="text-align: center; max-width: 100%;">Understanding Workloads Through HPA on Red Hat OpenShift</p>
+      <div class="tags animate-in" style="justify-content: center;">
+        <span class="tag">Capacity Planning</span>
+        <span class="tag">HPA Analysis</span>
+        <span class="tag">Load Profiling</span>
+        <span class="tag">Right-Sizing</span>
+      </div>
+      <div class="logo-footer animate-in">
+        <svg class="rh-logo large" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 613 145" role="img" aria-label="Red Hat"><title>Red Hat</title><path d="M127.47,83.49c12.51,0,30.61-2.58,30.61-17.46a14,14,0,0,0-.31-3.42l-7.45-32.36c-1.72-7.12-3.23-10.35-15.73-16.6C124.89,8.69,103.76.5,97.51.5,91.69.5,90,8,83.06,8c-6.68,0-11.64-5.6-17.89-5.6-6,0-9.91,4.09-12.93,12.5,0,0-8.41,23.72-9.49,27.16A6.43,6.43,0,0,0,42.53,44c0,9.22,36.3,39.45,84.94,39.45M160,72.07c1.73,8.19,1.73,9.05,1.73,10.13,0,14-15.74,21.77-36.43,21.77C78.54,104,37.58,76.6,37.58,58.49a18.45,18.45,0,0,1,1.51-7.33C22.27,52,.5,55,.5,74.22c0,31.48,74.59,70.28,133.65,70.28,45.28,0,56.7-20.48,56.7-36.65,0-12.72-11-27.16-30.83-35.78" fill="#e00"/><path d="M160,72.07c1.73,8.19,1.73,9.05,1.73,10.13,0,14-15.74,21.77-36.43,21.77C78.54,104,37.58,76.6,37.58,58.49a18.45,18.45,0,0,1,1.51-7.33l3.66-9.06A6.43,6.43,0,0,0,42.53,44c0,9.22,36.3,39.45,84.94,39.45,12.51,0,30.61-2.58,30.61-17.46a14,14,0,0,0-.31-3.42Z"/><path d="M579.74,92.8c0,11.89,7.15,17.67,20.19,17.67a52.11,52.11,0,0,0,11.89-1.68V95a24.84,24.84,0,0,1-7.68,1.16c-5.37,0-7.36-1.68-7.36-6.73V68.3h15.56V54.1H596.78v-18l-17,3.68V54.1H568.49V68.3h11.25Zm-53,.32c0-3.68,3.69-5.47,9.26-5.47a43.12,43.12,0,0,1,10.1,1.26v7.15a21.51,21.51,0,0,1-10.63,2.63c-5.46,0-8.73-2.1-8.73-5.57m5.2,17.56c6,0,10.84-1.26,15.36-4.31v3.37h16.82V74.08c0-13.56-9.14-21-24.39-21-8.52,0-16.94,2-26,6.1l6.1,12.52c6.52-2.74,12-4.42,16.83-4.42,7,0,10.62,2.73,10.62,8.31v2.73a49.53,49.53,0,0,0-12.62-1.58c-14.31,0-22.93,6-22.93,16.73,0,9.78,7.78,17.24,20.19,17.24m-92.44-.94h18.09V80.92h30.29v28.82H506V36.12H487.93V64.41H457.64V36.12H439.55ZM370.62,81.87c0-8,6.31-14.1,14.62-14.1A17.22,17.22,0,0,1,397,72.09V91.54A16.36,16.36,0,0,1,385.24,96c-8.2,0-14.62-6.1-14.62-14.09m26.61,27.87h16.83V32.44l-17,3.68V57.05a28.3,28.3,0,0,0-14.2-3.68c-16.19,0-28.92,12.51-28.92,28.5a28.25,28.25,0,0,0,28.4,28.6,25.12,25.12,0,0,0,14.93-4.83ZM320,67c5.36,0,9.88,3.47,11.67,8.83H308.47C310.15,70.3,314.36,67,320,67M291.33,82c0,16.2,13.25,28.82,30.28,28.82,9.36,0,16.2-2.53,23.25-8.42l-11.26-10c-2.63,2.74-6.52,4.21-11.14,4.21a14.39,14.39,0,0,1-13.68-8.83h39.65V83.55c0-17.67-11.88-30.39-28.08-30.39a28.57,28.57,0,0,0-29,28.81M262,51.58c6,0,9.36,3.78,9.36,8.31S268,68.2,262,68.2H244.11V51.58Zm-36,58.16h18.09V82.92h13.77l13.89,26.82H292l-16.2-29.45a22.27,22.27,0,0,0,13.88-20.72c0-13.25-10.41-23.45-26-23.45H226Z" fill="#fff"/></svg>
+      </div>
+    </div>
+
+  </div>
+
+  <div class="controls">
+    <div class="nav-hint">&larr; &rarr; or click to navigate &middot; N for notes</div>
+    <div class="progress"><span class="current">1</span> / <span class="total">12</span></div>
+  </div>
+
+  <div class="notes-panel"></div>
+
+  <script>
+    (function() {
+      const slides = document.querySelectorAll('.slide');
+      const currentEl = document.querySelector('.current');
+      const totalEl = document.querySelector('.total');
+      const notesPanel = document.querySelector('.notes-panel');
+      let idx = 0;
+      let notesVisible = false;
+
+      totalEl.textContent = slides.length;
+
+      function show(i) {
+        slides.forEach((s, j) => {
+          s.classList.toggle('active', j === i);
+          s.style.display = j === i ? 'flex' : 'none';
+        });
+        currentEl.textContent = i + 1;
+        if (notesVisible && notesPanel) {
+          const note = slides[i].dataset.notes || '';
+          notesPanel.innerHTML = note;
+        }
+      }
+
+      function next() { if (idx < slides.length - 1) { idx++; show(idx); } }
+      function prev() { if (idx > 0) { idx--; show(idx); } }
+
+      document.addEventListener('keydown', (e) => {
+        if (e.key === 'ArrowRight' || e.key === ' ') { e.preventDefault(); next(); }
+        if (e.key === 'ArrowLeft') { prev(); }
+        if (e.key === 'n' || e.key === 'N') {
+          notesVisible = !notesVisible;
+          if (notesPanel) notesPanel.classList.toggle('visible', notesVisible);
+          show(idx);
+        }
+      });
+
+      document.addEventListener('click', (e) => {
+        if (e.target.closest('.controls') || e.target.closest('.notes-panel')) return;
+        const x = e.clientX / window.innerWidth;
+        x > 0.5 ? next() : prev();
+      });
+
+      let touchStartX = 0;
+      document.addEventListener('touchstart', (e) => { touchStartX = e.touches[0].clientX; });
+      document.addEventListener('touchend', (e) => {
+        const diff = e.changedTouches[0].clientX - touchStartX;
+        if (Math.abs(diff) > 50) { diff < 0 ? next() : prev(); }
+      });
+
+      show(0);
+    })();
+  </script>
+</body>
+</html>
