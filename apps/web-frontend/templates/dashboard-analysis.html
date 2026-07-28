@@ -325,22 +325,33 @@
 
     async function setProfile(name) {
         const users = parseInt(document.getElementById('user-count').value) || 100;
+        const banner = document.getElementById('error-banner');
         try {
-            await fetch('/api/load-profile', {
+            const resp = await fetch('/api/load-profile', {
                 method: 'POST',
                 headers: {'Content-Type': 'application/json'},
                 body: JSON.stringify({profile: name, users: users}),
             });
+            if (!resp.ok) {
+                const err = await resp.json().catch(() => ({}));
+                banner.textContent = 'Profile change failed: ' + (err.error || resp.statusText);
+                banner.style.display = 'block';
+                return;
+            }
+            banner.style.display = 'none';
             pollLoadStatus();
         } catch (e) {
-            console.error('Failed to set profile:', e);
+            banner.textContent = 'Profile change failed: ' + e.message;
+            banner.style.display = 'block';
         }
     }
 
     async function pollLoadStatus() {
         try {
             const resp = await fetch('/api/load-profile');
+            if (!resp.ok) return;
             const data = await resp.json();
+            if (data.error) return;
             document.getElementById('current-profile').textContent = data.profile || '--';
             document.getElementById('current-users').textContent = data.users || '--';
             document.getElementById('load-active').textContent = data.active ? 'Running' : 'Stopped';

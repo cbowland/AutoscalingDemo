@@ -84,10 +84,10 @@ class ShopLoadShape(LoadTestShape):
 
         if self.profile == "step":
             steps = [
-                (120, 0.25),
-                (240, 0.50),
-                (360, 0.75),
-                (480, 1.00),
+                (60, 0.25),
+                (120, 0.50),
+                (180, 0.75),
+                (240, 1.00),
             ]
             fraction = 1.0
             for threshold, frac in steps:
