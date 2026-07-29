@@ -42,12 +42,12 @@ product_requests_counter = Counter(
 request_duration = Histogram('product_catalog_request_duration_seconds', 'Request duration')
 
 PRODUCTS = [
-    {"id": 1, "name": "Laptop", "price": 999.99, "image_url": "https://via.placeholder.com/150?text=Laptop"},
-    {"id": 2, "name": "Smartphone", "price": 699.99, "image_url": "https://via.placeholder.com/150?text=Phone"},
-    {"id": 3, "name": "Headphones", "price": 149.99, "image_url": "https://via.placeholder.com/150?text=Headphones"},
-    {"id": 4, "name": "Monitor", "price": 399.99, "image_url": "https://via.placeholder.com/150?text=Monitor"},
-    {"id": 5, "name": "Keyboard", "price": 79.99, "image_url": "https://via.placeholder.com/150?text=Keyboard"},
-    {"id": 6, "name": "Mouse", "price": 49.99, "image_url": "https://via.placeholder.com/150?text=Mouse"}
+    {"id": 1, "name": "Laptop", "description": "15-inch ultrabook, 16GB RAM, 512GB SSD", "price": 999.99, "image_url": "https://via.placeholder.com/150?text=Laptop"},
+    {"id": 2, "name": "Smartphone", "description": "6.1-inch OLED display, 128GB storage", "price": 699.99, "image_url": "https://via.placeholder.com/150?text=Phone"},
+    {"id": 3, "name": "Headphones", "description": "Wireless noise-cancelling, 30hr battery", "price": 149.99, "image_url": "https://via.placeholder.com/150?text=Headphones"},
+    {"id": 4, "name": "Monitor", "description": "27-inch 4K IPS, USB-C with 65W charging", "price": 399.99, "image_url": "https://via.placeholder.com/150?text=Monitor"},
+    {"id": 5, "name": "Keyboard", "description": "Mechanical, hot-swappable switches, RGB", "price": 79.99, "image_url": "https://via.placeholder.com/150?text=Keyboard"},
+    {"id": 6, "name": "Mouse", "description": "Ergonomic wireless, 25K DPI sensor", "price": 49.99, "image_url": "https://via.placeholder.com/150?text=Mouse"}
 ]
 
 def simulate_cpu_work():

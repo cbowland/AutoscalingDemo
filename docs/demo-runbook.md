@@ -69,9 +69,10 @@ This deploys a LokiStack (`1x.extra-small`) with MinIO S3 backend and a ClusterL
 
 | Path | Duration | Acts |
 |------|----------|------|
-| **Quick** | 15 min | Act 1 + Act 2 (step profile only) + Grafana pointer |
-| **Standard** | 30 min | Act 1 + Act 2 (all profiles) + Act 3 (observability) |
-| **Full** | 45 min | Standard + optional modules (VPA, A/B, VM) |
+| **Quick** | 10 min | Act 1 + Act 2 (step profile only) + Grafana pointer |
+| **Standard** | 20 min | Act 1 + Act 2 (all profiles) + Act 3 (observability) |
+| **Full** | 35 min | Standard + optional modules (VPA, A/B, VM) |
+| **Analysis-only** | 15 min | Act 1 + load with `--no-scale` + observe HPA recommendations without scaling |
 
 ---
 
@@ -118,24 +119,37 @@ The script runs three load profiles interactively with pauses between each.
 For a single profile only:
 ```bash
 ./scripts/03-capacity-analysis.sh --profile step
+./scripts/03-capacity-analysis.sh --profile spike
+./scripts/03-capacity-analysis.sh --profile wave
 ```
+
+You can also run profiles via the start-load script:
+```bash
+./scripts/04-start-load.sh 100 5 wave      # [users] [spawn_rate] [profile]
+./scripts/04-start-load.sh 100 5 spike
+./scripts/04-start-load.sh --no-scale 100 5 wave   # analysis-only (no scaling)
+```
+
+Or click the profile buttons on `/dashboard/analysis` in the browser.
+
+All profiles run continuously until stopped with `./scripts/04-stop-load.sh` or Ctrl+C.
 
 ### Show
 
 Open `/dashboard/analysis` in browser — time-series charts updating in real-time.
 
-**Step profile** (~8 min):
-- Clean staircase: 25% → 50% → 75% → 100% of target users
+**Step profile** (~4 min):
+- Clean staircase: 25% → 50% → 75% → 100% of target users (60s per step)
 - Watch each HPA react at different thresholds
 - Note: CPU-based HPAs (web-frontend, product-catalog) scale at 50% utilization
 - Note: Memory-based HPA (order-service) scales at 60% — memory is "stickier"
 
-**Spike profile** (~5 min):
+**Spike profile** (~2 min, optional after step):
 - Sudden traffic surge tests HPA reaction time
 - Watch the scale-down stabilization window (60s) — pods stay up to avoid flapping
 - Discuss the cost of over-provisioning vs. cold-start latency
 
-**Wave profile** (~5 min):
+**Wave profile** (~2 min, optional after step):
 - Sinusoidal oscillation reveals whether stabilization windows are tuned correctly
 - Does the HPA "flap" or stay stable?
 
@@ -263,6 +277,35 @@ Each module is self-contained. Run any combination based on customer interest.
 Prerequisite: Requires at least 2 worker nodes.
 
 ---
+
+## Resetting Between Demos
+
+To reset the cluster to its starting state (all pods at 1 replica, HPAs capped, memory cleared) without deleting any resources:
+
+```bash
+./scripts/04-reset-demo.sh
+```
+
+This stops the load generator, recaps all HPAs to `maxReplicas: 1`, scales services to 0 then back to 1 (clearing accumulated memory), and waits for pods to be ready.
+
+## Load Without Scaling (Analysis-Only Mode)
+
+To run load and observe what HPAs *would* do without actually scaling:
+
+```bash
+./scripts/04-start-load.sh --no-scale
+```
+
+HPAs stay capped at `maxReplicas: 1` but still report utilization and desired replicas. Open `/dashboard/analysis` to see the metrics. This is useful for the HPA-as-diagnostic-tool narrative.
+
+## Slide Decks
+
+Two standalone HTML slide decks are included for presenting:
+
+- **`shopscale-autoscaling-deck.html`** — Full platform overview (autoscaling, VPA, VMs, A/B testing, observability)
+- **`shopscale-hpa-deep-dive.html`** — Focused on using HPA as a diagnostic tool for workload analysis and capacity planning
+
+Open either file in a browser. Arrow keys or click to navigate. Press N for presenter notes.
 
 ## Cleanup
 

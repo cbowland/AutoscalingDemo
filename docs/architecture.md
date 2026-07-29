@@ -33,13 +33,14 @@
 
 ### HPA - CPU (web-frontend)
 - Standard CPU utilization target (50%)
-- Scales 1-5 replicas
+- Scales 1-5 replicas (capped to 1 in `demo-start` overlay)
 - Fast stabilization (30s up, 60s down) for demo visibility
 
 ### HPA - CPU (product-catalog)
 - Standard CPU utilization target (50%)
-- Scales 1-8 replicas
+- Scales 1-8 replicas (capped to 1 in `demo-start` overlay)
 - Fast stabilization (30s up, 60s down) for demo visibility
+- Serves product data with descriptions (name, description, price, image)
 
 ### HPA - Memory (order-service)
 - Each request allocates a 5MB buffer held for 2 seconds
@@ -111,6 +112,23 @@ OpenShift Console (Observe > Logs)
 ```
 
 The logging stack is deployed separately from the application via `scripts/00-setup-logging.sh`. MinIO provides the S3 backend and is deployed by `scripts/00-install-operators.sh`.
+
+## Load Profiles
+
+The load generator (Locust) supports four profiles controlled by the `LOCUST_PROFILE` environment variable:
+
+| Profile | Pattern | Duration | What It Reveals |
+|---------|---------|----------|-----------------|
+| `ramp` | Linear ramp to target users (default) | Continuous | Steady-state capacity |
+| `step` | 25% → 50% → 75% → 100% (60s per step) | ~4 min | Exact scaling thresholds per HPA |
+| `spike` | 100% → 10% → repeat | ~2 min | HPA reaction time and stabilization cost |
+| `wave` | Sinusoidal 20% ↔ 100% | ~2 min | Stabilization window tuning, flapping detection |
+
+Profiles are set via the Analysis dashboard buttons (`/dashboard/analysis`), the `03-capacity-analysis.sh` script, or by patching the `loadgen-config` ConfigMap directly.
+
+### Analysis-Only Mode
+
+Run `./scripts/04-start-load.sh --no-scale` to generate load with HPAs capped at `maxReplicas: 1`. The HPAs report utilization and desired replicas but cannot scale. This supports the HPA-as-diagnostic-tool narrative.
 
 ## A/B Testing
 

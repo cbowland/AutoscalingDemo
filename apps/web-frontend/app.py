@@ -67,7 +67,8 @@ def index():
 
         cart_response = requests.get(f"{CART_SERVICE_URL}/cart", timeout=5)
         cart_data = cart_response.json().get("cart", {}) if cart_response.ok else {}
-        cart_items = [{"name": k, "quantity": v, "price": 0} for k, v in cart_data.items()]
+        product_map = {str(p["id"]): p for p in products}
+        cart_items = [{"name": product_map.get(k, {}).get("name", k), "quantity": v, "description": product_map.get(k, {}).get("description", ""), "price": product_map.get(k, {}).get("price", 0)} for k, v in cart_data.items()]
 
         REQUEST_COUNT.labels(method='GET', endpoint='/', status=200).inc()
         logger.info("Rendered storefront", extra={"version": VERSION, "products_count": len(products)})
@@ -298,6 +299,7 @@ def cluster_status():
 
 
 THANOS_URL = 'https://thanos-querier.openshift-monitoring.svc:9091/api/v1/query'
+THANOS_RANGE_URL = 'https://thanos-querier.openshift-monitoring.svc:9091/api/v1/query_range'
 SA_TOKEN_PATH = '/var/run/secrets/kubernetes.io/serviceaccount/token'
 SA_CA_PATH = '/var/run/secrets/kubernetes.io/serviceaccount/ca.crt'
 
@@ -330,7 +332,7 @@ def _query_thanos(query):
             THANOS_URL,
             params={'query': query},
             headers={'Authorization': f'Bearer {token}'},
-            verify=SA_CA_PATH,
+            verify=False,
             timeout=5,
         )
         if resp.status_code == 200:
@@ -338,6 +340,57 @@ def _query_thanos(query):
     except (requests.RequestException, OSError, ValueError):
         pass
     return None
+
+
+_range_query_errors = []
+
+
+def _query_thanos_range(query, start, end, step='15s'):
+    try:
+        with open(SA_TOKEN_PATH) as f:
+            token = f.read().strip()
+    except FileNotFoundError:
+        _range_query_errors.append({'query': query[:80], 'error': 'SA token not found'})
+        return []
+    try:
+        resp = requests.get(
+            THANOS_RANGE_URL,
+            params={'query': query, 'start': start, 'end': end, 'step': step},
+            headers={'Authorization': f'Bearer {token}'},
+            verify=False,
+            timeout=30,
+        )
+        if resp.status_code == 200:
+            data = resp.json()
+            result = data.get('data', {}).get('result', [])
+            if not result:
+                _range_query_errors.append({'query': query[:80], 'error': 'empty result'})
+            return result
+        else:
+            body = resp.text[:200]
+            _range_query_errors.append({'query': query[:80], 'error': f'HTTP {resp.status_code}: {body}'})
+    except (requests.RequestException, OSError, ValueError) as e:
+        _range_query_errors.append({'query': query[:80], 'error': str(e)})
+    return []
+
+
+def _extract_series_stats(values):
+    nums = []
+    timestamps = []
+    for ts, val in values:
+        v = float(val)
+        if not math.isnan(v) and not math.isinf(v):
+            nums.append(v)
+            timestamps.append(datetime.fromtimestamp(ts, tz=timezone.utc).isoformat())
+    if not nums:
+        return {'peak': 0, 'avg': 0, 'min': 0, 'timestamps': [], 'values': []}
+    return {
+        'peak': round(max(nums), 2),
+        'avg': round(sum(nums) / len(nums), 2),
+        'min': round(min(nums), 2),
+        'timestamps': timestamps,
+        'values': [round(v, 2) for v in nums],
+    }
 
 
 @app.route('/api/service-metrics')
@@ -455,6 +508,149 @@ def set_load_profile():
         return jsonify({'status': 'started', 'profile': profile, 'users': users})
     except Exception as e:
         return jsonify({'error': str(e)}), 500
+
+
+EXPORT_QUERIES = {
+    'hpa_current_replicas': 'kube_horizontalpodautoscaler_status_current_replicas{namespace="shopscale"}',
+    'hpa_desired_replicas': 'kube_horizontalpodautoscaler_status_desired_replicas{namespace="shopscale"}',
+    'hpa_max_replicas': 'kube_horizontalpodautoscaler_spec_max_replicas{namespace="shopscale"}',
+    'cpu_util_web_frontend': 'sum(rate(container_cpu_usage_seconds_total{namespace="shopscale",container="web-frontend"}[5m])) / sum(kube_pod_container_resource_requests{namespace="shopscale",container="web-frontend",resource="cpu"}) * 100',
+    'cpu_util_product_catalog': 'sum(rate(container_cpu_usage_seconds_total{namespace="shopscale",container="product-catalog"}[5m])) / sum(kube_pod_container_resource_requests{namespace="shopscale",container="product-catalog",resource="cpu"}) * 100',
+    'mem_util_order_service': 'sum(container_memory_working_set_bytes{namespace="shopscale",container="order-service"}) / sum(kube_pod_container_resource_requests{namespace="shopscale",container="order-service",resource="memory"}) * 100',
+    'scaling_events': 'changes(kube_horizontalpodautoscaler_status_current_replicas{namespace="shopscale"}[5m])',
+}
+
+HPA_SERVICE_MAP = {
+    'web-frontend-v1': {'metric': 'cpu', 'target': 50, 'cpu_query': 'cpu_util_web_frontend', 'rate_key': 'web-frontend'},
+    'product-catalog': {'metric': 'cpu', 'target': 50, 'cpu_query': 'cpu_util_product_catalog', 'rate_key': 'product-catalog'},
+    'order-service': {'metric': 'memory', 'target': 60, 'mem_query': 'mem_util_order_service', 'rate_key': 'order-service'},
+}
+
+
+def _generate_recommendation(svc_name, svc_config, stats):
+    peak_util = stats.get('peak_utilization', 0)
+    peak_replicas = stats.get('peak_replicas', 0)
+    max_replicas = stats.get('max_replicas', 0)
+    target = svc_config['target']
+
+    if peak_replicas >= max_replicas and max_replicas > 0:
+        return f"Hit HPA ceiling ({peak_replicas}/{max_replicas} replicas) — consider raising maxReplicas"
+    if peak_util > target * 0.9:
+        return f"Peak utilization {peak_util:.0f}% near target {target}% — consider increasing resource requests or lowering HPA target"
+    if peak_util < target * 0.3 and peak_util > 0:
+        return f"Peak utilization only {peak_util:.0f}% vs target {target}% — over-provisioned, consider reducing resource requests"
+    if svc_config['metric'] == 'memory' and peak_util > 0:
+        return f"Memory-based scaling (peak {peak_util:.0f}%) — memory is sticky after load drops, consider VPA or higher base request"
+    if peak_util > 0:
+        return f"Peak utilization {peak_util:.0f}% with {peak_replicas}/{max_replicas} replicas — current requests adequate"
+    return "No utilization data collected during this period"
+
+
+@app.route('/api/export-analysis')
+def export_analysis():
+    duration = min(int(request.args.get('duration', 30)), 1440)
+    now = time.time()
+    start = now - (duration * 60)
+    end = now
+
+    _range_query_errors.clear()
+
+    range_results = {}
+    for key, query in EXPORT_QUERIES.items():
+        range_results[key] = _query_thanos_range(query, start, end)
+
+    for svc, query in RATE_QUERIES.items():
+        range_results[f'rate_{svc}'] = _query_thanos_range(query, start, end)
+    for svc, query in LATENCY_QUERIES.items():
+        range_results[f'latency_{svc}'] = _query_thanos_range(query, start, end)
+
+    def _find_series(results, label_match):
+        for series in results:
+            labels = series.get('metric', {})
+            if all(labels.get(k) == v for k, v in label_match.items()):
+                return series.get('values', [])
+        return []
+
+    services = {}
+    for svc_name, svc_config in HPA_SERVICE_MAP.items():
+        replicas_values = _find_series(
+            range_results.get('hpa_current_replicas', []),
+            {'horizontalpodautoscaler': svc_name}
+        )
+        desired_values = _find_series(
+            range_results.get('hpa_desired_replicas', []),
+            {'horizontalpodautoscaler': svc_name}
+        )
+        max_values = _find_series(
+            range_results.get('hpa_max_replicas', []),
+            {'horizontalpodautoscaler': svc_name}
+        )
+
+        util_key = svc_config.get('cpu_query') or svc_config.get('mem_query', '')
+        util_values = []
+        for series in range_results.get(util_key, []):
+            util_values = series.get('values', [])
+            break
+
+        rate_key = svc_config.get('rate_key', svc_name)
+        rate_series = range_results.get(f'rate_{rate_key}', [])
+        rate_values = rate_series[0].get('values', []) if rate_series else []
+
+        latency_series = range_results.get(f'latency_{rate_key}', [])
+        latency_values = latency_series[0].get('values', []) if latency_series else []
+
+        scaling_values = _find_series(
+            range_results.get('scaling_events', []),
+            {'horizontalpodautoscaler': svc_name}
+        )
+
+        replicas_stats = _extract_series_stats(replicas_values)
+        util_stats = _extract_series_stats(util_values)
+        rate_stats = _extract_series_stats(rate_values)
+        latency_stats = _extract_series_stats(latency_values)
+        max_stats = _extract_series_stats(max_values)
+        scaling_stats = _extract_series_stats(scaling_values)
+
+        svc_data = {
+            'hpa_metric': svc_config['metric'],
+            'hpa_target': svc_config['target'],
+            'max_replicas': int(max_stats['peak']) if max_stats['peak'] else 0,
+            'peak_replicas': int(replicas_stats['peak']),
+            'peak_desired_replicas': int(_extract_series_stats(desired_values)['peak']),
+            'peak_utilization': util_stats['peak'],
+            'avg_utilization': util_stats['avg'],
+            'avg_rps': rate_stats['avg'],
+            'peak_rps': rate_stats['peak'],
+            'avg_p95_latency_ms': round(latency_stats['avg'] * 1000, 1) if latency_stats['avg'] else 0,
+            'peak_p95_latency_ms': round(latency_stats['peak'] * 1000, 1) if latency_stats['peak'] else 0,
+            'scaling_events': int(scaling_stats['peak']),
+            'time_series': {
+                'timestamps': replicas_stats['timestamps'],
+                'replicas': [int(v) for v in replicas_stats['values']],
+                'utilization': util_stats['values'],
+            },
+        }
+        services[svc_name] = svc_data
+
+    recommendations = {}
+    for svc_name, svc_config in HPA_SERVICE_MAP.items():
+        if svc_name in services:
+            recommendations[svc_name] = _generate_recommendation(
+                svc_name, svc_config, services[svc_name]
+            )
+
+    response = {
+        'report': {
+            'generated_at': datetime.now(timezone.utc).isoformat(),
+            'duration_minutes': duration,
+            'namespace': NAMESPACE,
+        },
+        'services': services,
+        'recommendations': recommendations,
+    }
+    if _range_query_errors:
+        response['query_errors'] = list(_range_query_errors)
+    return jsonify(response)
 
 
 @app.route('/health')

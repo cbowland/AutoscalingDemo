@@ -40,6 +40,23 @@ oc patch hpa order-service -n "$NAMESPACE" --type='merge' -p '{"spec":{"maxRepli
 success "HPAs enabled (maxReplicas uncapped)"
 echo ""
 
+reset_services() {
+    info "Resetting services to clean state..."
+    oc scale deployment load-generator -n "$NAMESPACE" --replicas=0
+    for deploy in web-frontend-v1 product-catalog cart-service order-service; do
+        oc scale deployment "$deploy" -n "$NAMESPACE" --replicas=0
+    done
+    sleep 5
+    for deploy in web-frontend-v1 product-catalog cart-service order-service; do
+        oc scale deployment "$deploy" -n "$NAMESPACE" --replicas=1
+    done
+    for deploy in web-frontend-v1 product-catalog cart-service order-service; do
+        oc rollout status deployment "$deploy" -n "$NAMESPACE" --timeout=120s 2>/dev/null || true
+    done
+    success "Services reset with fresh pods"
+    echo ""
+}
+
 run_profile() {
     local profile=$1
     local users=${2:-100}
@@ -110,6 +127,8 @@ if [ -z "$PROFILE_ONLY" ] || [ "$PROFILE_ONLY" = "step" ]; then
     echo "  Optional: continue with spike and wave profiles to see different scaling behaviors."
     echo "  Or press Ctrl+C to skip to the wrap-up."
     pause_for_presenter
+
+    reset_services
 fi
 
 # ── SPIKE PROFILE ─────────────────────────────────────────
@@ -141,6 +160,8 @@ if [ -z "$PROFILE_ONLY" ] || [ "$PROFILE_ONLY" = "spike" ]; then
         oc scale deployment load-generator -n "$NAMESPACE" --replicas=0
         exit 0
     fi
+
+    reset_services
 fi
 
 # ── WAVE PROFILE ──────────────────────────────────────────

@@ -27,7 +27,7 @@ web-frontend (v1 or v2)  ──HPA (CPU)
 | `cart-service` | Pod | VPA | Undersized → VPA recommends → Auto mode applies |
 | `order-service` | Pod | HPA (memory) | Allocates memory buffers per request |
 | `payment-gateway` | KubeVirt VM | None | Legacy VM with OTel tracing, live migration, failure simulation |
-| `load-generator` | Pod | None | Locust-based traffic simulation |
+| `load-generator` | Pod | None | Locust-based traffic simulation (ramp/step/spike/wave profiles) |
 
 ## Prerequisites
 
@@ -84,10 +84,12 @@ make setup CLUSTER=my-cluster
 ### Run the demo
 
 ```bash
-make vpa CLUSTER=my-cluster              # Act 2: VPA recommendations
-make load CLUSTER=my-cluster USERS=100   # Act 3: HPA scaling under load
-make ab-test CLUSTER=my-cluster          # Act 5: A/B route weight shifting
-make observe CLUSTER=my-cluster          # Act 6: Observability URLs and queries
+./scripts/03-capacity-analysis.sh        # Act 2: HPA capacity analysis (step/spike/wave)
+./scripts/04-start-load.sh               # Act 3: Traffic surge with HPA scaling enabled
+./scripts/04-start-load.sh --no-scale    # Load without scaling (analysis-only mode)
+./scripts/04-stop-load.sh               # Stop load generator
+./scripts/04-reset-demo.sh              # Reset to starting state (recap HPAs, scale to 1)
+./scripts/06-observe.sh                  # Observability URLs and queries
 
 make clean CLUSTER=my-cluster            # Tear down
 ```
@@ -98,16 +100,34 @@ make clean CLUSTER=my-cluster            # Tear down
 make help
 ```
 
-## Demo Narrative (6 Acts, ~30 min)
+## Demo Narrative
 
-1. **The Undersized Deployment** (5 min) — Everything works at low traffic, but resource requests are guesses
-2. **VPA Tells the Truth** (5 min) — VPA recommends right-sized resources, switch to Auto mode
-3. **Traffic Surge — HPA to the Rescue** (7 min) — Three HPAs scale using CPU and memory
-4. **The Legacy VM** (5 min) — Distributed tracing, simulated failure, live migration
-5. **A/B Testing at the Platform Layer** (5 min) — Route weight shifting with one command
-6. **Full Observability** (5 min) — Metrics, traces, and logs all correlated
+| Path | Duration | Description |
+|------|----------|-------------|
+| **Quick** | 10 min | Undersized deployment + step profile + Grafana pointer |
+| **Standard** | 20 min | All load profiles + observability deep dive |
+| **Full** | 35 min | Standard + VPA, A/B testing, VM modules |
+| **Analysis-only** | 15 min | Load with `--no-scale` — observe HPA recommendations without scaling |
+
+### Acts
+
+1. **The Undersized Deployment** (3-5 min) — Everything works at low traffic, but resource requests are guesses
+2. **HPA Capacity Analysis** (4-10 min) — Step/spike/wave profiles reveal scaling thresholds and workload characteristics
+3. **Observability Deep Dive** (7 min) — Metrics, traces, and logs all correlated
+4. **Optional Modules** — VPA right-sizing, A/B testing, VM scenarios (tracing, failure, migration)
+
+### Reset Between Demos
+
+```bash
+./scripts/04-reset-demo.sh    # Recaps HPAs, scales to 1, clears memory
+```
 
 See [docs/demo-runbook.md](docs/demo-runbook.md) for the full step-by-step walkthrough with talking points.
+
+### Slide Decks
+
+- `shopscale-autoscaling-deck.html` — Full platform overview
+- `shopscale-hpa-deep-dive.html` — HPA workload analysis deep dive
 
 ## Project Structure
 
@@ -174,7 +194,7 @@ This copies the `example/` template. Edit two files:
 | ConfigMap | Source | Variables |
 |---|---|---|
 | `shopscale-config` | `deploy/base/config/shared.env` | `OTEL_EXPORTER_OTLP_ENDPOINT`, service URLs |
-| `loadgen-config` | `deploy/base/config/loadgen.env` | `LOCUST_HOST`, `LOCUST_USERS`, `LOCUST_SPAWN_RATE` |
+| `loadgen-config` | `deploy/base/config/loadgen.env` | `LOCUST_HOST`, `LOCUST_USERS`, `LOCUST_SPAWN_RATE`, `LOCUST_PROFILE` |
 
 Stage overlays can override with their own env files (e.g. `demo-full` sets 100 users).
 

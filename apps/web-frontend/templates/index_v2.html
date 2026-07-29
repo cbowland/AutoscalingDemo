@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <meta http-equiv="refresh" content="10">
+
     <title>ShopScale v2</title>
     <style>
         * {
@@ -134,8 +134,10 @@
             {% if cart_items %}
                 {% for item in cart_items %}
                 <div class="cart-item">
-                    <div>{{ item.name }}</div>
-                    <div>Qty: {{ item.quantity }}</div>
+                    <div style="display: flex; justify-content: space-between;">
+                        <span><strong>{{ item.name }}</strong> x{{ item.quantity }}</span>
+                        <span style="color: #00AA44; font-weight: bold;">${{ "%.2f"|format(item.price * item.quantity) }}</span>
+                    </div>
                 </div>
                 {% endfor %}
                 <button class="checkout-btn" onclick="checkout()">Checkout</button>

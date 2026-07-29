@@ -65,6 +65,24 @@ spec:
 - **`demo-start`** — Patches all HPAs to `maxReplicas: 1`, preventing scale-out so you can show the "before" state.
 - **`demo-full`** — Uses the base HPA values, allowing full autoscaling.
 
+#### Analysis-Only Mode
+
+To use HPA as a diagnostic tool without actually scaling, keep HPAs capped at `maxReplicas: 1` and run load:
+
+```bash
+./scripts/04-start-load.sh --no-scale
+```
+
+The HPAs will compute and report target utilization and desired replicas, but cannot add pods. Open `/dashboard/analysis` to observe what the HPA *would* do. This is useful for understanding workload characteristics before committing to scaling policies.
+
+#### Resetting After a Demo
+
+```bash
+./scripts/04-reset-demo.sh
+```
+
+This recaps all HPAs to `maxReplicas: 1`, scales services to 0 then back to 1 (clearing accumulated memory), and stops the load generator. No resources are deleted.
+
 ### How HPA Evaluates Metrics
 
 1. Every 15 seconds (default), the HPA controller queries the metrics-server.

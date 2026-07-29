@@ -1,21 +1,32 @@
 #!/bin/bash
 # ShopScale Demo - Act 3: Traffic Surge - HPA to the Rescue
+# Usage: ./04-start-load.sh [users] [spawn_rate] [profile]
+#        ./04-start-load.sh --no-scale [users] [spawn_rate] [profile]
 source "$(dirname "$0")/common.sh"
 
-section "Act 3: Traffic Surge -- HPA to the Rescue"
+ENABLE_SCALING=true
+if [ "${1:-}" = "--no-scale" ]; then
+    ENABLE_SCALING=false
+    shift
+fi
 
 USERS=${1:-100}
 SPAWN_RATE=${2:-5}
 PROFILE=${3:-ramp}
 
+section "Act 3: Traffic Surge -- HPA to the Rescue"
+
 info "Load config: ${USERS} users, spawn rate ${SPAWN_RATE}/s, profile: ${PROFILE}"
 
-# Enable HPAs (remove demo-start caps)
-info "Enabling HPAs..."
-oc patch hpa web-frontend-v1 -n "$NAMESPACE" --type='merge' -p '{"spec":{"maxReplicas":5}}'
-oc patch hpa product-catalog -n "$NAMESPACE" --type='merge' -p '{"spec":{"maxReplicas":8}}'
-oc patch hpa order-service -n "$NAMESPACE" --type='merge' -p '{"spec":{"maxReplicas":5}}'
-success "HPAs enabled"
+if [ "$ENABLE_SCALING" = true ]; then
+    info "Enabling HPAs..."
+    oc patch hpa web-frontend-v1 -n "$NAMESPACE" --type='merge' -p '{"spec":{"maxReplicas":5}}'
+    oc patch hpa product-catalog -n "$NAMESPACE" --type='merge' -p '{"spec":{"maxReplicas":8}}'
+    oc patch hpa order-service -n "$NAMESPACE" --type='merge' -p '{"spec":{"maxReplicas":5}}'
+    success "HPAs enabled"
+else
+    info "Scaling disabled (--no-scale) — HPAs will report metrics but not scale"
+fi
 
 # Start load
 info "Configuring load generator..."
